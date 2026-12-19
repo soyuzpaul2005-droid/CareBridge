@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "geniffy": {
+      "serverUrl": "https://api.geniffy.com/mcp",
+      "headers": {
+        "Authorization": "Bearer PASTE_YOUR_GENIFFY_KEY_HERE"
+      }
+    }
+  }
+}
