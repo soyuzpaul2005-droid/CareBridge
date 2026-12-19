@@ -1,49 +1,69 @@
-# Backend Workspace & API Contract
+# Backend Workspace & CareBridge API Contract
 
 Develop the backend inside this `backend/` folder on your branch (for example `feat/backend`) so it merges cleanly with `frontend/`.
 
-> **Security rule:** Keep `GENIFFY_API_KEY` only in `backend/` / root `.env` (never expose it in `frontend/`).
+> **Security rule:** Keep `GENIFFY_API_KEY` only in `backend/` or root `.env` — never send it to the browser or `frontend/`.
 
 ## Endpoints Expected by `frontend/`
 
-The frontend reads `VITE_API_URL` (default `http://localhost:8000` in `frontend/.env.example`) via `frontend/src/lib/api-client.ts`.
+The frontend reads `VITE_API_URL` (default `http://localhost:8000` in `frontend/.env.example`) via `frontend/src/lib/api-client.ts`. If the backend is offline, the frontend automatically runs in Demo Mode with synthetic Kolkata OPD data.
 
 ### 1. Health Check
-- **GET** `/api/health`
-- **Response (`200 OK`)**:
-  ```json
-  { "status": "ok" }
-  ```
+- **GET** `/api/health` → `{ "status": "ok" }`
 
-### 2. Submit Appointment Request
-Called by `frontend/src/components/home/appointment.tsx` on form submit.
-- **POST** `/api/appointments`
-- **Request JSON**:
-  ```json
-  {
-    "name": "Jane Doe",
-    "email": "jane@example.com",
-    "phone": "+1 555 0100",
-    "specialty": "Heart care",
-    "consent": true
-  }
-  ```
-- **Response (`201 Created` or `200 OK`)**:
-  ```json
-  {
-    "id": "appt_123",
-    "status": "received",
-    "message": "Your request has been saved."
-  }
-  ```
-- **Error Responses**:
-  - `422` / `400` with optional `{ "fieldErrors": { "name": "...", "email": "...", "specialty": "..." } }`
-  - `429` for rate-limited requests (the frontend handles `429` specifically)
+### 2. Generate 30-Second Doctor Briefing (`mem.briefing()`)
+Called by `POST ${VITE_API_URL}/api/briefing`:
+```json
+{
+  "patient_id": "demo_kolkata_patient_01",
+  "hospital": "NRS Medical College",
+  "reason": "Throat infection & fever",
+  "proposed": "Amoxicillin 500mg, HbA1c Test"
+}
+```
+Response (`200 OK`):
+```json
+{
+  "hospital": "NRS Medical College",
+  "reason": "Throat infection & fever",
+  "proposed": "Amoxicillin 500mg, HbA1c Test",
+  "allergies": [],
+  "activeMeds": [],
+  "recentTests": [],
+  "allergyAlerts": [
+    {
+      "severity": "red",
+      "title": "Penicillin allergy vs. \"amoxicillin\"",
+      "detail": "Recorded at SSKM Hospital..."
+    }
+  ],
+  "duplicateTestAlerts": [
+    {
+      "severity": "amber",
+      "title": "HbA1c Test already completed 15 days ago",
+      "detail": "Result at Calcutta Medical College..."
+    }
+  ],
+  "summaryText": "..."
+}
+```
 
-### 3. CORS
-Enable CORS for the Vite dev server origin (`http://localhost:5173`) and your deployed frontend origin.
+### 3. Save New Visit (`mem.memories.add()`)
+- **POST** `/api/visits`
+- Body: `{ "patient_id", "hospital", "date", "diagnosis", "medicines": [], "allergies": [], "labTests": [], "consent": true }`
+- Response: `{ "id": "...", "memory_id": "..." }`
 
-## Merging With Frontend
-1. `git checkout -b feat/backend`
-2. Add your backend code inside `backend/` (e.g. FastAPI, Flask, or Express).
-3. Push `feat/backend` and open a PR into `main`.
+### 4. Correct Medicine Dose or Visit (`mem.memories.correct()`)
+- **POST** `/api/memories/correct`
+- Body: `{ "patient_id", "memory_id", "target_type": "medicine" | "visit", "target_id", "updated_text", "mark_stopped"?: boolean }`
+
+### 5. Delete Patient History (`client.forget_space()`)
+- **POST** `/api/forget`
+- Body: `{ "patient_id": "demo_kolkata_patient_01" }`
+
+### 6. Extract Prescription Photo (Optional OCR)
+- **POST** `/api/extract-prescription` (`multipart/form-data` with `file`)
+- Response: `{ "hospital", "diagnosis", "medicines", "allergies", "labTests" }`
+
+### 7. CORS
+Enable CORS for `http://localhost:5173` and your deployed frontend origin.

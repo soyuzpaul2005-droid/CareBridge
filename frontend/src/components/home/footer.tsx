@@ -1,28 +1,33 @@
 import { ArrowUp, Plus } from 'lucide-react';
+import type { Translations } from '@/lib/i18n';
 
-export function Footer() {
+interface FooterProps {
+  t: Translations;
+}
+
+export function Footer({ t }: FooterProps) {
   return (
     <footer className="site-footer">
       <div className="site-footer-inner">
         <div className="footer-top">
-          <a href="#top" className="brand brand-light">
+          <a href="#overview" className="brand brand-light">
             <span className="brand-mark" aria-hidden="true">
               <Plus size={20} strokeWidth={2.5} />
             </span>
             <span className="brand-wordmark">
-              <span className="brand-name">everwell</span>
-              <span className="brand-sub">HOSPITAL</span>
+              <span className="brand-name">{t.brand.name}</span>
+              <span className="brand-sub">{t.brand.subtitle}</span>
             </span>
           </a>
 
           <div className="footer-tagline-wrap">
             <p className="footer-tagline">
-              For your health.
+              {t.footer.taglineLine1}
               <br />
-              <span className="serif">For your life.</span>
+              <span className="serif">{t.footer.taglineLine2Serif}</span>
             </p>
             <a
-              href="#top"
+              href="#overview"
               className="scroll-top-btn"
               aria-label="Back to top"
             >
@@ -32,24 +37,18 @@ export function Footer() {
         </div>
 
         <nav className="footer-nav" aria-label="Footer">
-          <a href="#specialties">Our specialties</a>
-          <a href="#doctors">Find a doctor</a>
-          <a href="#patient-information">Patient information</a>
-          <a href="#appointment">Contact &amp; appointments</a>
+          <a href="#patient-memory">{t.footer.nav.patientMemory}</a>
+          <a href="#doctor-briefing">{t.footer.nav.doctorBriefing}</a>
+          <a href="#visit-timeline">{t.footer.nav.visitTimeline}</a>
+          <a href="#add-visit">{t.footer.nav.addVisit}</a>
         </nav>
 
         <div className="footer-bottom">
-          <span>© 2026 Everwell Hospital</span>
-          <span className="footer-bottom-right">
-            Example hospital website. Replace sample details before launch.
-          </span>
+          <span>{t.footer.copyright}</span>
+          <span className="footer-bottom-right">{t.footer.demoNote}</span>
         </div>
 
-        <p className="footer-disclaimer">
-          Not a medical advice or emergency service. For urgent help, call your
-          local emergency number. Hospital location and contact information have
-          not yet been supplied.
-        </p>
+        <p className="footer-disclaimer">{t.footer.disclaimer}</p>
       </div>
     </footer>
   );

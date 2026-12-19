@@ -2,34 +2,37 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
-  HeartHandshake,
   Plus,
+  ShieldCheck,
 } from 'lucide-react';
-import { heroImage } from '@/data/hospital';
+import { heroImage } from '@/data/carebridge';
+import type { Translations } from '@/lib/i18n';
 
-export function Hero() {
+interface HeroProps {
+  t: Translations;
+}
+
+export function Hero({ t }: HeroProps) {
   return (
-    <section id="top" className="hero" aria-labelledby="hero-heading">
+    <section id="overview" className="hero" aria-labelledby="hero-heading">
       <div className="hero-intro">
         <div>
           <div className="eyebrow">
             <span className="status-dot" aria-hidden="true" />
-            <span>HERE FOR YOU. HERE FOR LIFE.</span>
+            <span>{t.hero.eyebrow}</span>
           </div>
           <h1 id="hero-heading">
-            Your health.
+            {t.hero.titleLine1}
             <br />
-            Our <span className="serif">whole heart.</span>
+            {t.hero.titleLine2Prefix}{' '}
+            <span className="serif">{t.hero.titleLine2Serif}</span>
           </h1>
         </div>
 
         <div className="hero-copy">
-          <p>
-            Care that sees the person, not just the patient. Discover a more
-            thoughtful approach to your health, at every stage of life.
-          </p>
-          <a href="#specialties" className="button button-green">
-            Let’s find your care
+          <p>{t.hero.subtext}</p>
+          <a href="#doctor-briefing" className="button button-green">
+            {t.hero.cta}
             <ArrowUpRight size={17} />
           </a>
         </div>
@@ -38,58 +41,42 @@ export function Hero() {
       <div className="hero-media">
         <img
           src={heroImage}
-          alt="Physician speaking warmly with a patient in a bright consultation room"
+          alt="Physician reviewing patient continuity of care history with a patient"
         />
 
-        <a href="#appointment" className="hero-floating-card">
+        <a href="#doctor-briefing" className="hero-floating-card">
           <span className="hero-floating-icon" aria-hidden="true">
-            <HeartHandshake size={20} strokeWidth={1.75} />
+            <ShieldCheck size={20} strokeWidth={1.75} />
           </span>
-          <span className="hero-floating-text">
-            Good care starts
-            <br />
-            with being heard.
-          </span>
+          <span className="hero-floating-text">{t.hero.overlayCard}</span>
           <ArrowUpRight size={18} className="hero-floating-arrow" />
         </a>
 
         <div className="hero-badge">
           <Plus size={14} strokeWidth={2.25} />
-          <span>A human approach to healthcare</span>
+          <span>{t.hero.overlayBadge}</span>
         </div>
       </div>
 
       <div className="care-shortcuts">
-        <a href="#doctors" className="shortcut-item">
-          <span className="shortcut-index">01</span>
-          <div className="shortcut-body">
-            <strong>Find your doctor</strong>
-            <span>A good connection makes a difference.</span>
-          </div>
-          <ArrowUpRight size={17} className="shortcut-arrow" />
-        </a>
-
-        <a href="#specialties" className="shortcut-item">
-          <span className="shortcut-index">02</span>
-          <div className="shortcut-body">
-            <strong>Explore our specialties</strong>
-            <span>The right expertise, all in one place.</span>
-          </div>
-          <ArrowUpRight size={17} className="shortcut-arrow" />
-        </a>
-
-        <a href="#patient-information" className="shortcut-item">
-          <span className="shortcut-index">03</span>
-          <div className="shortcut-body">
-            <strong>Plan your visit</strong>
-            <span>A little guidance. More peace of mind.</span>
-          </div>
-          <ArrowRight size={17} className="shortcut-arrow" />
-        </a>
+        {t.hero.shortcuts.map((item, idx) => (
+          <a key={item.href} href={item.href} className="shortcut-item">
+            <span className="shortcut-index">{item.index}</span>
+            <div className="shortcut-body">
+              <strong>{item.title}</strong>
+              <span>{item.subtitle}</span>
+            </div>
+            {idx === 2 ? (
+              <ArrowRight size={17} className="shortcut-arrow" />
+            ) : (
+              <ArrowUpRight size={17} className="shortcut-arrow" />
+            )}
+          </a>
+        ))}
       </div>
 
-      <a className="scroll-label" href="#specialties">
-        <span>CARE, BUILT AROUND YOU</span>
+      <a className="scroll-label" href="#patient-memory">
+        <span>{t.hero.scrollLabel}</span>
         <ArrowDown size={14} />
       </a>
     </section>

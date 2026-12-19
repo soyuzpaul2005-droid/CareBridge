@@ -1,27 +1,31 @@
 import { useState } from 'react';
 import { ArrowUpRight, Minus, Plus } from 'lucide-react';
-import { patientQuestions } from '@/data/hospital';
+import type { Translations } from '@/lib/i18n';
 
-export function PatientInformation() {
-  const [openId, setOpenId] = useState<string | null>(null);
+interface PatientInformationProps {
+  t: Translations;
+}
+
+export function PatientInformation({ t }: PatientInformationProps) {
+  const [openId, setOpenId] = useState<string | null>('sskm-nrs');
 
   return (
     <section id="patient-information" className="section patient-information">
       <div className="patient-info-left">
-        <div className="eyebrow">05 / BEFORE YOUR VISIT</div>
+        <div className="eyebrow">{t.faq.eyebrow}</div>
         <h2>
-          A little clarity.
+          {t.faq.titleLine1}
           <br />
-          <span className="serif">A lot of reassurance.</span>
+          <span className="serif">{t.faq.titleLine2Serif}</span>
         </h2>
-        <p className="patient-info-sub">Answers to help you feel prepared.</p>
-        <a href="#appointment" className="text-link">
-          Still have a question? Get in touch <ArrowUpRight size={17} />
+        <p className="patient-info-sub">{t.faq.subtitle}</p>
+        <a href="#add-visit" className="text-link">
+          {t.faq.cta} <ArrowUpRight size={17} />
         </a>
       </div>
 
       <div className="faq-list">
-        {patientQuestions.map((item) => {
+        {t.faq.items.map((item) => {
           const isOpen = openId === item.id;
           return (
             <div className="faq-item" key={item.id}>
