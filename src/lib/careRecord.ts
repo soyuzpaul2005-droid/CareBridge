@@ -568,9 +568,14 @@ function hospitalName(id: HospitalId): string {
 
 export function renderSummary(record: PatientRecord): string {
   const p = record.profile;
+  const profileBits = [
+    p.age !== undefined ? `${p.age} years old` : "",
+    p.sex === "F" ? "female" : p.sex === "M" ? "male" : p.sex === "Other" ? "other" : "",
+    p.bloodGroup ? `blood group ${p.bloodGroup}` : "",
+  ].filter(Boolean);
   const lines: string[] = [
     `# ${p.name} (CareBridge ID ${p.id})`,
-    `${p.name} is ${p.age} years old, ${p.sex === "F" ? "female" : "male"}, blood group ${p.bloodGroup}.`,
+    profileBits.length ? `${p.name} is ${profileBits.join(", ")}.` : `${p.name} is a CareBridge patient.`,
     "",
     "## Allergies",
   ];

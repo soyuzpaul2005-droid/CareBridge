@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, type Ref } from "react";
-import { FlaskConical, LoaderCircle, LogOut, ShieldCheck, Trash2 } from "lucide-react";
+import { Database, FlaskConical, LoaderCircle, LogOut, ShieldCheck, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useI18n } from "./LanguageProvider";
+import { PatientAvatar } from "./PatientAvatar";
 
 export function TestDataBadge() {
   const { t } = useI18n();
@@ -18,8 +19,23 @@ export function TestDataBadge() {
   );
 }
 
+export function LivePatientBadge() {
+  const { t } = useI18n();
+  return (
+    <span
+      title={t("realPatientNote")}
+      className="inline-flex items-center gap-1.5 rounded-full border border-teal-400 bg-teal-50 px-2.5 py-1 text-xs font-bold tracking-wide text-teal-900"
+    >
+      <Database className="size-3.5" aria-hidden />
+      {t("realPatient")}
+    </span>
+  );
+}
+
 interface ConsentCardProps {
   patientName: string;
+  patientPhoto?: string;
+  isDemo?: boolean;
   hospitalName: string;
   loading?: boolean;
   onGrant: () => void;
@@ -31,7 +47,15 @@ interface ConsentCardProps {
  * Nothing from the shared record is shown until the patient agrees. Remount
  * it (by key) for each hospital and patient, so the box starts unticked.
  */
-export function ConsentCard({ patientName, hospitalName, loading = false, onGrant, checkboxRef }: ConsentCardProps) {
+export function ConsentCard({
+  patientName,
+  patientPhoto,
+  isDemo = true,
+  hospitalName,
+  loading = false,
+  onGrant,
+  checkboxRef,
+}: ConsentCardProps) {
   const { t } = useI18n();
   const [agreed, setAgreed] = useState(false);
 
@@ -44,13 +68,16 @@ export function ConsentCard({ patientName, hospitalName, loading = false, onGran
         <span className="flex size-12 items-center justify-center rounded-full bg-teal-50 text-teal-700">
           <ShieldCheck className="size-7" aria-hidden />
         </span>
-        <TestDataBadge />
+        {isDemo ? <TestDataBadge /> : <LivePatientBadge />}
       </div>
 
       <h3 id="consent-title" className="text-xl font-bold text-slate-900">
         {t("consentTitle")}
       </h3>
-      <p className="mt-1 text-base font-semibold text-slate-800">{patientName}</p>
+      <div className="mt-2 flex items-center gap-3">
+        <PatientAvatar name={patientName} photoDataUrl={patientPhoto} size="md" />
+        <p className="text-base font-bold text-slate-900">{patientName}</p>
+      </div>
       <p className="mt-3 text-slate-700">{t("consentBody", { hospital: hospitalName })}</p>
 
       <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-300 bg-slate-50 p-4 text-slate-800 has-checked:border-teal-600 has-checked:bg-teal-50">
@@ -74,29 +101,40 @@ export function ConsentCard({ patientName, hospitalName, loading = false, onGran
         {loading ? t("loading") : t("openRecord")}
       </button>
 
-      <p className="mt-4 text-center text-xs text-slate-500">{t("testDataNote")}</p>
+      <p className="mt-4 text-center text-xs text-slate-500">
+        {isDemo ? t("testDataNote") : t("realPatientNote")}
+      </p>
     </section>
   );
 }
 
 interface SessionToolbarProps {
   patientName: string;
+  patientPhoto?: string;
+  isDemo?: boolean;
   hospitalName: string;
   onEndSession: () => void;
   onRequestDelete: () => void;
 }
 
-/** Once the record is open: whose it is, the TEST DATA badge, End session and Delete My History. */
-export function SessionToolbar({ patientName, hospitalName, onEndSession, onRequestDelete }: SessionToolbarProps) {
+/** Once the record is open: whose it is, badge, End session and Delete My History. */
+export function SessionToolbar({
+  patientName,
+  patientPhoto,
+  isDemo = true,
+  hospitalName,
+  onEndSession,
+  onRequestDelete,
+}: SessionToolbarProps) {
   const { t } = useI18n();
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-slate-200 bg-white px-4 py-3 shadow-sm">
-      <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium text-teal-800">
-        <ShieldCheck className="size-5 shrink-0" aria-hidden />
-        <span>
-          {patientName} · {hospitalName}
+      <div className="flex min-w-0 flex-wrap items-center gap-2.5 text-sm font-medium text-teal-800">
+        <PatientAvatar name={patientName} photoDataUrl={patientPhoto} size="sm" />
+        <span className="font-semibold text-slate-900">
+          {patientName} · <span className="font-medium text-teal-800">{hospitalName}</span>
         </span>
-        <TestDataBadge />
+        {isDemo ? <TestDataBadge /> : <LivePatientBadge />}
       </div>
       <div className="flex w-full flex-wrap gap-2 sm:w-auto">
         <button

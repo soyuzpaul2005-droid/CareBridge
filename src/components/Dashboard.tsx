@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Database, LockKeyhole, Plus, RotateCcw, UserRound } from "lucide-react";
+import { Camera, Database, LockKeyhole, Plus, RotateCcw, UserPlus, UserRound } from "lucide-react";
+import { AddPatientDialog } from "./AddPatientDialog";
 import { BriefingCard } from "./BriefingCard";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ConsentCard, DeleteHistoryDialog, SessionToolbar } from "./ConsentGate";
@@ -12,12 +13,14 @@ import { PatientInformation } from "./home/PatientInformation";
 import { VisitTimeline } from "./home/VisitTimeline";
 import { HospitalContext } from "./HospitalContext";
 import { useI18n } from "./LanguageProvider";
+import { PatientAvatar } from "./PatientAvatar";
 import { VisitForm } from "./VisitForm";
 import { VisitReasonForm } from "./VisitReasonForm";
 import { HACKATHON_DEMO } from "@/data/hackathonDemo";
 import { getHospital } from "@/data/hospitals";
 import { api, ApiError } from "@/lib/api";
 import { formatDate, localize, type TranslationKey } from "@/lib/i18n";
+import { compressPatientPhoto } from "@/lib/image";
 import type { Correction, VisitAmendmentInput } from "@/lib/schemas";
 import type {
   Briefing,
@@ -26,6 +29,7 @@ import type {
   IsoDate,
   MemoryBackendKind,
   Passport,
+  PatientStorageKind,
   PatientSummary,
   Proposals,
 } from "@/lib/types";
@@ -46,26 +50,47 @@ interface Notice {
   date?: IsoDate;
 }
 
-export function Dashboard({ patients }: { patients: PatientSummary[] }) {
+export function Dashboard({ patients: initialPatients }: { patients: PatientSummary[] }) {
   const { lang, t } = useI18n();
+  const [patients, setPatients] = useState<PatientSummary[]>(initialPatients);
   const [hospitalId, setHospitalId] = useState<HospitalId>("sskm");
-  const [patientId, setPatientId] = useState(patients[0].id);
+  const [patientId, setPatientId] = useState(initialPatients[0]?.id ?? "");
   const [session, setSession] = useState<Session | null>(null);
   const [busy, setBusy] = useState(false);
   const [passportLoading, setPassportLoading] = useState(false);
   const [problem, setProblem] = useState<UiProblem | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [backend, setBackend] = useState<MemoryBackendKind | null>(null);
+  const [storage, setStorage] = useState<PatientStorageKind | null>(null);
   const [clock, setClock] = useState<DemoClock | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [addingPatient, setAddingPatient] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
   /** Whose memory space was just erased, so the restore banner can offer it back. */
   const [deletedPatientId, setDeletedPatientId] = useState<string | null>(null);
   const [scrollToBriefing, setScrollToBriefing] = useState(0);
   const consentCheckbox = useRef<HTMLInputElement>(null);
+  const quickPhotoInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    api.listPatients().then((r) => setBackend(r.backend), () => setBackend(null));
+    api.listPatients().then(
+      (r) => {
+        setBackend(r.backend);
+        setStorage(r.storage);
+        if (r.patients.length > 0) {
+          setPatients(r.patients);
+          setPatientId((current) =>
+            r.patients.some((p) => p.id === current) ? current : r.patients[0].id,
+          );
+        }
+      },
+      (err: unknown) => {
+        setBackend(null);
+        setStorage(null);
+        setProblem({ cause: err });
+      },
+    );
     api.clock().then(setClock, (err: unknown) => setProblem({ cause: err }));
   }, []);
 
@@ -73,7 +98,10 @@ export function Dashboard({ patients }: { patients: PatientSummary[] }) {
   const sessionKey = `${hospitalId}:${patientId}`;
   const active = session?.key === sessionKey ? session : null;
   const hospitalName = localize(getHospital(hospitalId).name, lang);
-  const patientName = patients.find((p) => p.id === patientId)?.name ?? patientId;
+  const activePatient = patients.find((p) => p.id === patientId);
+  const patientName = activePatient?.name ?? patientId;
+  const patientPhoto = activePatient?.photoDataUrl;
+  const isDemoPatient = activePatient?.isDemo ?? false;
   const access = { hospitalId };
 
   /** Update the session only if it is still the one the work started in. */
@@ -263,6 +291,56 @@ export function Dashboard({ patients }: { patients: PatientSummary[] }) {
     box.focus({ preventScroll: true });
   }
 
+  function handlePatientCreated(created: PatientSummary, nextStorage: PatientStorageKind) {
+    setStorage(nextStorage);
+    setPatients((prev) => [created, ...prev.filter((p) => p.id !== created.id)]);
+    setPatientId(created.id);
+    setSession(null);
+    setDeletedPatientId(null);
+    setProblem(null);
+    setNotice({ key: "patientAdded" });
+  }
+
+  async function handleQuickPhotoPick(file: File | null | undefined) {
+    if (!file || !activePatient) return;
+    setPhotoBusy(true);
+    setProblem(null);
+    try {
+      const photoDataUrl = await compressPatientPhoto(file);
+      const { patient: updated, storage: nextStorage } = await api.updatePatient(activePatient.id, { photoDataUrl });
+      setStorage(nextStorage);
+      setPatients((prev) => prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p)));
+      setSession((prev) => {
+        if (!prev || prev.key !== sessionKey) return prev;
+        return {
+          ...prev,
+          ...(prev.briefing
+            ? {
+                briefing: {
+                  ...prev.briefing,
+                  snapshot: { ...prev.briefing.snapshot, photoDataUrl: updated.photoDataUrl },
+                },
+              }
+            : {}),
+          ...(prev.passport
+            ? {
+                passport: {
+                  ...prev.passport,
+                  snapshot: { ...prev.passport.snapshot, photoDataUrl: updated.photoDataUrl },
+                },
+              }
+            : {}),
+        };
+      });
+      setNotice({ key: "patientPhotoSaved" });
+    } catch (err) {
+      setProblem({ cause: err });
+    } finally {
+      setPhotoBusy(false);
+      if (quickPhotoInput.current) quickPhotoInput.current.value = "";
+    }
+  }
+
   const today = active?.briefing?.asOf ?? clock?.today;
   const deleted = deletedPatientId === patientId && !active;
 
@@ -293,14 +371,16 @@ export function Dashboard({ patients }: { patients: PatientSummary[] }) {
             busy={busy}
           />
 
-          {/* Patient and demo data */}
+          {/* Patient selector with avatar beside name + Add Patient + quick photo upload */}
           <div className="hospital-switcher-bar !mb-0">
-            <label className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+            <div className="flex w-full min-w-0 flex-wrap items-center gap-2.5 sm:w-auto">
               <span className="hospital-switcher-meta shrink-0">
                 <UserRound className="size-4" aria-hidden />
                 {t("patient")}
               </span>
+              <PatientAvatar name={patientName} photoDataUrl={patientPhoto} size="sm" />
               <select
+                aria-label={t("patient")}
                 value={patientId}
                 onChange={(e) => switchTo({ patientId: e.target.value })}
                 className="min-h-10 min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-900 sm:flex-none focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
@@ -311,23 +391,64 @@ export function Dashboard({ patients }: { patients: PatientSummary[] }) {
                   </option>
                 ))}
               </select>
-            </label>
-            {backend && (
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-                <Database className="size-3.5" aria-hidden />
-                {backend === "geniffy" ? t("backendGeniffy") : t("backendMock")}
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={() => setConfirmingReset(true)}
-              aria-haspopup="dialog"
-              disabled={busy}
-              className="mini-action-btn ml-auto min-h-10"
-            >
-              <RotateCcw className="size-4" aria-hidden />
-              {t("resetDemo")}
-            </button>
+
+              <input
+                ref={quickPhotoInput}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="sr-only"
+                onChange={(e) => void handleQuickPhotoPick(e.target.files?.[0])}
+              />
+              <button
+                type="button"
+                disabled={photoBusy || !activePatient}
+                onClick={() => quickPhotoInput.current?.click()}
+                title={t("patientPhotoHint")}
+                className="mini-action-btn min-h-10"
+              >
+                <Camera className="size-3.5" aria-hidden />
+                {patientPhoto ? t("patientChangePhoto") : t("patientAddPhoto")}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAddingPatient(true)}
+                aria-haspopup="dialog"
+                className="button button-green !px-4 !py-2 !text-xs min-h-10"
+              >
+                <UserPlus className="size-4" aria-hidden />
+                {t("addPatientBtn")}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 ml-auto">
+              {(storage || backend) && (
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                  <Database className="size-3.5" aria-hidden />
+                  {storage === "mongodb" ? t("storageMongo") : t("storageMemory")}
+                  {backend && (
+                    <span>
+                      ·{" "}
+                      {backend === "geniffy"
+                        ? t("backendGeniffy")
+                        : backend === "mongo"
+                          ? t("backendMongo")
+                          : t("backendMock")}
+                    </span>
+                  )}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => setConfirmingReset(true)}
+                aria-haspopup="dialog"
+                disabled={busy}
+                className="mini-action-btn min-h-10"
+              >
+                <RotateCcw className="size-4" aria-hidden />
+                {t("resetDemo")}
+              </button>
+            </div>
           </div>
 
           {notice && (
@@ -341,7 +462,7 @@ export function Dashboard({ patients }: { patients: PatientSummary[] }) {
             </p>
           )}
 
-          {deleted && (
+          {deleted && isDemoPatient && (
             <div className="memory-cleared-banner !mb-0" role="status">
               <span>{t("memDeletedBanner")}</span>
               <button type="button" className="button button-green" onClick={restorePatient} disabled={busy}>
@@ -354,6 +475,8 @@ export function Dashboard({ patients }: { patients: PatientSummary[] }) {
           {active ? (
             <SessionToolbar
               patientName={patientName}
+              patientPhoto={patientPhoto}
+              isDemo={isDemoPatient}
               hospitalName={hospitalName}
               onEndSession={endSession}
               onRequestDelete={() => setConfirmingDelete(true)}
@@ -362,6 +485,8 @@ export function Dashboard({ patients }: { patients: PatientSummary[] }) {
             <ConsentCard
               key={sessionKey}
               patientName={patientName}
+              patientPhoto={patientPhoto}
+              isDemo={isDemoPatient}
               hospitalName={hospitalName}
               loading={busy}
               onGrant={grant}
@@ -396,7 +521,11 @@ export function Dashboard({ patients }: { patients: PatientSummary[] }) {
           <div className="flex items-center gap-3">
             {backend && (
               <span className="briefing-mode-pill font-semibold text-teal-900">
-                {backend === "geniffy" ? t("brSourceLive") : t("brSourceMock")}
+                {backend === "geniffy"
+                  ? t("brSourceLive")
+                  : backend === "mongo"
+                    ? t("backendMongo")
+                    : t("brSourceMock")}
               </span>
             )}
             <span className="story-cross hidden md:flex" aria-hidden="true">
@@ -505,6 +634,12 @@ export function Dashboard({ patients }: { patients: PatientSummary[] }) {
         patientName={patientName}
         onClose={() => setConfirmingDelete(false)}
         onConfirm={deleteHistory}
+      />
+
+      <AddPatientDialog
+        open={addingPatient}
+        onClose={() => setAddingPatient(false)}
+        onCreated={handlePatientCreated}
       />
     </main>
   );

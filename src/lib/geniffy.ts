@@ -28,6 +28,7 @@ import {
 import { clinicalNow, getDemoClock, moveDemoClock, resetDemoClock } from "./clock";
 import { CareBridgeError, type ErrorIssue } from "./errors";
 import { getMemoryBackend, type MemoryBackend } from "./memory";
+import { findPatientProfile, listAllPatients, patientStorageKind } from "./patientsStore";
 import {
   accessSchema,
   briefingOptionsSchema,
@@ -58,6 +59,7 @@ import type {
   Passport,
   PatientProfile,
   PatientRecord,
+  PatientStorageKind,
   PatientSummary,
   SaveVisitResult,
 } from "./types";
@@ -93,9 +95,9 @@ function spaceOf(patientId: string): string {
   return `patient-${patientId}`;
 }
 
-function profileOf(patientId: string): PatientProfile {
+async function profileOf(patientId: string): Promise<PatientProfile> {
   const id = parseOrThrow(patientIdSchema, patientId);
-  const profile = DEMO_PATIENTS.find((p) => p.id === id);
+  const profile = await findPatientProfile(id);
   if (!profile) throw new CareBridgeError("not_found", `No patient ${id} in the directory.`);
   return profile;
 }
@@ -155,15 +157,23 @@ async function loadRecord(backend: MemoryBackend, profile: PatientProfile): Prom
   if (record.schemaVersion !== 1) {
     throw new CareBridgeError("memory_unavailable", `Unsupported record version ${record.schemaVersion}.`);
   }
-  // Records saved before visit corrections existed have no amendments list.
-  return { ...record, amendments: record.amendments ?? [] };
+  // Keep latest profile metadata (including photoDataUrl stored in MongoDB)
+  // merged onto the loaded record without writing binary/base64 images into Geniffy.
+  return {
+    ...record,
+    profile: { ...record.profile, ...profile },
+    amendments: record.amendments ?? [],
+  };
 }
 
 async function storeRecord(backend: MemoryBackend, record: PatientRecord) {
   const space = spaceOf(record.profile.id);
+  const profileWithoutPhoto: PatientProfile = { ...record.profile };
+  delete profileWithoutPhoto.photoDataUrl;
+  const storable: PatientRecord = { ...record, profile: profileWithoutPhoto };
   await ensureNamed(backend, record.profile);
-  await backend.writeFile(space, RECORD_PATH, JSON.stringify(record, null, 2), "record");
-  await backend.writeFile(space, SUMMARY_PATH, renderSummary(record), "summary");
+  await backend.writeFile(space, RECORD_PATH, JSON.stringify(storable, null, 2), "record");
+  await backend.writeFile(space, SUMMARY_PATH, renderSummary(storable), "summary");
 }
 
 function liveGrants(file: ConsentFile | null, now: Date): ConsentGrant[] {
@@ -202,20 +212,24 @@ export function memoryBackendKind(): MemoryBackendKind {
   return getMemoryBackend().kind;
 }
 
-/** Patients in the directory: names only, no clinical data, so no consent needed. */
-export function listPatients(): PatientSummary[] {
-  return DEMO_PATIENTS.map(({ id, name }) => ({ id, name }));
+export function patientRegistryStorageKind(): PatientStorageKind {
+  return patientStorageKind();
+}
+
+/** Patients in the directory: basic profile and optional photo, no clinical data. */
+export async function listPatients(): Promise<PatientSummary[]> {
+  return listAllPatients();
 }
 
 export async function getConsentStatus(patientId: string, hospitalId: HospitalId): Promise<ConsentStatus> {
-  const profile = profileOf(patientId);
+  const profile = await profileOf(patientId);
   const grant = await findGrant(await memory(), profile.id, hospitalId);
   return { patientId: profile.id, hospitalId, granted: Boolean(grant), expiresAt: grant?.expiresAt };
 }
 
 /** Record the patient's consent for one hospital, for one clinic session. */
 export async function grantConsent(patientId: string, access: AccessContext): Promise<ConsentStatus> {
-  const profile = profileOf(patientId);
+  const profile = await profileOf(patientId);
   const { hospitalId } = parseOrThrow(accessSchema, access);
   const backend = await memory();
 
@@ -237,7 +251,7 @@ export async function grantConsent(patientId: string, access: AccessContext): Pr
 
 /** Withdraw one hospital's consent (end of session, or the patient changed their mind). */
 export async function revokeConsent(patientId: string, access: AccessContext): Promise<ConsentStatus> {
-  const profile = profileOf(patientId);
+  const profile = await profileOf(patientId);
   const { hospitalId } = parseOrThrow(accessSchema, access);
   const backend = await memory();
 
@@ -259,7 +273,7 @@ export async function revokeConsent(patientId: string, access: AccessContext): P
  * decides.
  */
 export async function saveVisit(patientId: string, visit: VisitInput, access: AccessContext): Promise<SaveVisitResult> {
-  const profile = profileOf(patientId);
+  const profile = await profileOf(patientId);
   const { hospitalId } = parseOrThrow(accessSchema, access);
   // The visit may have happened elsewhere (a paper slip); consent is the asking hospital's.
   const input = parseOrThrow(visitInputSchema, { hospitalId, ...(visit as object) });
@@ -284,7 +298,7 @@ export async function briefing(
   access: AccessContext,
   options: BriefingOptions = {},
 ): Promise<Briefing> {
-  const profile = profileOf(patientId);
+  const profile = await profileOf(patientId);
   const reason = parseOrThrow(visitReasonSchema, visitReason);
   const { hospitalId } = parseOrThrow(accessSchema, access);
   const { proposedMedicines, proposedTests } = parseOrThrow(briefingOptionsSchema, options);
@@ -301,7 +315,7 @@ export async function briefing(
 
 /** Throws consent_required unless this hospital may use the patient's record now. */
 export async function assertConsent(patientId: string, access: AccessContext): Promise<void> {
-  const profile = profileOf(patientId);
+  const profile = await profileOf(patientId);
   const { hospitalId } = parseOrThrow(accessSchema, access);
   await requireConsent(await memory(), profile.id, hospitalId);
 }
@@ -312,7 +326,7 @@ export async function checkClashes(
   medicines: string[],
   access: AccessContext,
 ): Promise<ClashAlert[]> {
-  const profile = profileOf(patientId);
+  const profile = await profileOf(patientId);
   const { hospitalId } = parseOrThrow(accessSchema, access);
   const backend = await memory();
   await requireConsent(backend, profile.id, hospitalId);
@@ -329,7 +343,7 @@ export async function correct(
   correction: Correction,
   access: AccessContext,
 ): Promise<CorrectResult> {
-  const profile = profileOf(patientId);
+  const profile = await profileOf(patientId);
   const fix = parseOrThrow(correctionSchema, correction);
   const who = parseOrThrow(accessSchema, access);
   const backend = await memory();
@@ -352,7 +366,7 @@ export async function amendVisit(
   amendment: VisitAmendmentInput,
   access: AccessContext,
 ): Promise<AmendVisitResult> {
-  const profile = profileOf(patientId);
+  const profile = await profileOf(patientId);
   const fix = parseOrThrow(visitAmendmentSchema, amendment);
   const who = parseOrThrow(accessSchema, access);
   const backend = await memory();
@@ -370,7 +384,7 @@ export async function amendVisit(
  * recent tests, every visit and every correction. Consent is checked first.
  */
 export async function passport(patientId: string, access: AccessContext): Promise<Passport> {
-  const profile = profileOf(patientId);
+  const profile = await profileOf(patientId);
   const { hospitalId } = parseOrThrow(accessSchema, access);
   const backend = await memory();
   await requireConsent(backend, profile.id, hospitalId);
@@ -383,7 +397,7 @@ export async function passport(patientId: string, access: AccessContext): Promis
  * from the hospital asking, so the patient is present when it happens.
  */
 export async function deletePatientHistory(patientId: string, access: AccessContext): Promise<{ deleted: true }> {
-  const profile = profileOf(patientId);
+  const profile = await profileOf(patientId);
   const { hospitalId } = parseOrThrow(accessSchema, access);
   const backend = await memory();
   await requireConsent(backend, profile.id, hospitalId);
@@ -431,7 +445,9 @@ export async function loadHackathonDemo(): Promise<{ patientId: string; backend:
  * Their consent goes with the old memory space, so it is asked again.
  */
 export async function restoreDemoPatient(body: unknown): Promise<{ patientId: string; backend: MemoryBackendKind; clock: DemoClock }> {
-  const profile = profileOf(parseOrThrow(restoreDemoSchema, body).patientId);
+  const id = parseOrThrow(restoreDemoSchema, body).patientId;
+  const profile = DEMO_PATIENTS.find((p) => p.id === id);
+  if (!profile) throw new CareBridgeError("not_found", `No demo patient ${id}.`);
   const backend = await memory();
   // Dated from the clinical date, so "4 weeks ago" holds even after the clock was moved.
   await seedPatient(backend, profile, clinicalNow());

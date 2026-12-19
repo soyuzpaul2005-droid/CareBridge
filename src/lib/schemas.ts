@@ -17,6 +17,53 @@ export const patientIdSchema = z
   .string()
   .regex(/^[A-Za-z0-9._-]{1,64}$/, "Patient IDs use letters, digits, dot, dash or underscore.");
 
+/** Small JPEG/PNG/WebP/GIF data URL for patient profile photos (max ~330 KB decoded). */
+export const photoDataUrlSchema = z
+  .string()
+  .max(450_000, "Patient photo must be under 330 KB.")
+  .regex(
+    /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/,
+    "Patient photo must be a JPEG, PNG, WebP or GIF image.",
+  );
+
+export const createPatientSchema = z.object({
+  id: patientIdSchema.optional(),
+  name: text(120),
+  age: z
+    .union([z.number().int().min(0).max(130), z.literal(""), z.null()])
+    .optional()
+    .transform((v) => (typeof v === "number" ? v : undefined)),
+  sex: z
+    .union([z.enum(["M", "F", "Other"]), z.literal(""), z.null()])
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+  bloodGroup: optionalText(10),
+  photoDataUrl: z
+    .union([photoDataUrlSchema, z.literal(""), z.null()])
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+});
+
+export const updatePatientSchema = z.object({
+  name: text(120).optional(),
+  age: z
+    .union([z.number().int().min(0).max(130), z.literal(""), z.null()])
+    .optional()
+    .transform((v) => (v === "" || v === null ? null : v)),
+  sex: z
+    .union([z.enum(["M", "F", "Other"]), z.literal(""), z.null()])
+    .optional()
+    .transform((v) => (v === "" || v === null ? null : v)),
+  bloodGroup: z
+    .union([z.string().trim().max(10), z.null()])
+    .optional()
+    .transform((v) => (v === "" || v === null ? null : v)),
+  photoDataUrl: z.union([photoDataUrlSchema, z.literal(""), z.null()]).optional().transform((v) => (v === "" ? null : v)),
+});
+
+export type CreatePatientInput = z.input<typeof createPatientSchema>;
+export type UpdatePatientInput = z.input<typeof updatePatientSchema>;
+
 export const hospitalIdSchema = z.enum(HOSPITAL_IDS);
 export const isoDateSchema = z.iso.date();
 

@@ -3,7 +3,7 @@
 
 import type { CareBridgeErrorCode, ErrorBody, ErrorIssue } from "./errors";
 import type { ExtractionResult } from "./extraction/schema";
-import type { AccessContext, Correction, VisitAmendmentInput, VisitInput } from "./schemas";
+import type { AccessContext, Correction, CreatePatientInput, UpdatePatientInput, VisitAmendmentInput, VisitInput } from "./schemas";
 import type {
   AmendVisitResult,
   Briefing,
@@ -15,6 +15,7 @@ import type {
   IsoDate,
   MemoryBackendKind,
   Passport,
+  PatientStorageKind,
   PatientSummary,
   Proposals,
   SaveVisitResult,
@@ -58,7 +59,13 @@ const patient = (id: string) => `/patients/${encodeURIComponent(id)}`;
 const query = (hospitalId: HospitalId) => `?hospitalId=${encodeURIComponent(hospitalId)}`;
 
 export const api = {
-  listPatients: () => call<{ patients: PatientSummary[]; backend: MemoryBackendKind }>("/patients"),
+  listPatients: () => call<{ patients: PatientSummary[]; backend: MemoryBackendKind; storage: PatientStorageKind }>("/patients"),
+
+  createPatient: (input: CreatePatientInput) =>
+    call<{ patient: PatientSummary; storage: PatientStorageKind }>("/patients", { method: "POST", body: input }),
+
+  updatePatient: (patientId: string, patch: UpdatePatientInput) =>
+    call<{ patient: PatientSummary; storage: PatientStorageKind }>(patient(patientId), { method: "PATCH", body: patch }),
 
   consentStatus: (patientId: string, hospitalId: HospitalId) =>
     call<ConsentStatus>(`${patient(patientId)}/consent${query(hospitalId)}`),

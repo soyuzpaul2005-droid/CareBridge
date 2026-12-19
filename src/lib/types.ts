@@ -45,9 +45,11 @@ export type DrugClassId = (typeof DRUG_CLASS_IDS)[number];
 export interface PatientProfile {
   id: string;
   name: string;
-  age: number;
-  sex: "M" | "F";
-  bloodGroup: string;
+  age?: number;
+  sex?: "M" | "F" | "Other";
+  bloodGroup?: string;
+  photoDataUrl?: string;
+  isDemo?: boolean;
 }
 
 export interface VisitRecord {
@@ -197,7 +199,14 @@ export interface ClashAlert {
 export interface PatientSummary {
   id: string;
   name: string;
+  age?: number;
+  sex?: "M" | "F" | "Other";
+  bloodGroup?: string;
+  photoDataUrl?: string;
+  isDemo?: boolean;
 }
+
+export type PatientStorageKind = "mongodb" | "memory";
 
 /**
  * corrected: the visit itself was corrected later. superseded: something given
@@ -272,7 +281,7 @@ export interface MemoryRecall {
   empty: boolean;
 }
 
-export type MemoryBackendKind = "geniffy" | "mock";
+export type MemoryBackendKind = "geniffy" | "mongo" | "mock";
 
 /** The demo's clinical date. In normal use offsetDays is 0 and today is the real date. */
 export interface DemoClock {

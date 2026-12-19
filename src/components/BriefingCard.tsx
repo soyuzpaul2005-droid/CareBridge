@@ -23,6 +23,7 @@ import type { AllergySeverity, Briefing, HospitalId, LabFlag, RecentLabTest, Vis
 import { clashText } from "@/lib/uiText";
 import { useI18n } from "./LanguageProvider";
 import { MedicineList, type CorrectHandler } from "./MedicineList";
+import { PatientAvatar } from "./PatientAvatar";
 
 const SOURCE: Record<VisitSource, { icon: typeof Keyboard; label: TranslationKey }> = {
   text: { icon: Keyboard, label: "modeText" },
@@ -119,16 +120,32 @@ export function BriefingCard({ briefing, currentHospitalId, onCorrect, onChangeR
             <span className="font-mono font-semibold text-slate-800">{snapshot.id}</span>
           </p>
         </div>
-        <h3 className="mt-1 text-2xl font-bold text-slate-900">
-          {snapshot.name}
-          <span className="ml-3 text-base font-normal text-slate-700">
-            {formatNumber(snapshot.age, lang)} {t("years")} · {snapshot.sex === "F" ? t("female") : t("male")} ·{" "}
-            <span className="inline-flex items-center gap-1">
-              <Droplet className="size-4 text-red-600" aria-hidden />
-              {t("bloodGroup")} <strong>{snapshot.bloodGroup}</strong>
-            </span>
-          </span>
-        </h3>
+        <div className="mt-2 flex items-center gap-3">
+          <PatientAvatar name={snapshot.name} photoDataUrl={snapshot.photoDataUrl} size="lg" />
+          <div className="min-w-0">
+            <h3 className="text-2xl font-bold text-slate-900">{snapshot.name}</h3>
+            {(snapshot.age !== undefined || snapshot.sex || snapshot.bloodGroup) && (
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-slate-700">
+                {snapshot.age !== undefined && (
+                  <span>
+                    {formatNumber(snapshot.age, lang)} {t("years")}
+                  </span>
+                )}
+                {snapshot.sex && (
+                  <span>
+                    · {snapshot.sex === "F" ? t("female") : snapshot.sex === "M" ? t("male") : t("otherSex")}
+                  </span>
+                )}
+                {snapshot.bloodGroup && (
+                  <span className="inline-flex items-center gap-1">
+                    · <Droplet className="size-4 text-red-600" aria-hidden />
+                    {t("bloodGroup")} <strong>{snapshot.bloodGroup}</strong>
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+        </div>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-sm font-semibold text-slate-600">{t("conditions")}:</span>
           {briefing.activeConditions.length === 0 ? (
@@ -338,7 +355,11 @@ export function BriefingCard({ briefing, currentHospitalId, onCorrect, onChangeR
             <BrainCircuit className="size-4" aria-hidden />
             {t("memoryRecall")}
             <span className="ml-auto rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-slate-600">
-              {briefing.backend === "geniffy" ? t("backendGeniffy") : t("backendMock")}
+              {briefing.backend === "geniffy"
+                ? t("backendGeniffy")
+                : briefing.backend === "mongo"
+                  ? t("backendMongo")
+                  : t("backendMock")}
             </span>
           </h3>
           <p
