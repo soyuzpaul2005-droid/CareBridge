@@ -1,26 +1,81 @@
 @import "tailwindcss";
 
+/*
+ * CareBridge theme, Everwell design: warm cream page, deep green ink, lime for
+ * the big calls to action. The section shells are plain CSS in everwell.css.
+ *
+ * The components inside them are written with Tailwind's teal and slate
+ * scales. Those scales are mapped here onto the Everwell palette, so every
+ * existing screen takes the new look without its markup changing: teal is the
+ * brand green, slate the warm neutrals. Amber and red keep Tailwind's values:
+ * they are reserved for clinical alerts and must stay unmistakable.
+ */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #faf8f3;
+  --foreground: #183428;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-jakarta), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument), var(--font-bengali), Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  /* Brand green (was teal). 700 is the Everwell ink #183428. */
+  --color-teal-50: #f1f5ec;
+  --color-teal-100: #e2ebd9;
+  --color-teal-200: #c9d9bf;
+  --color-teal-300: #a3bd9c;
+  --color-teal-400: #6f9478;
+  --color-teal-500: #3f7059;
+  --color-teal-600: #2a6049;
+  --color-teal-700: #183428;
+  --color-teal-800: #214536;
+  --color-teal-900: #12281f;
+  --color-teal-950: #0b1a13;
+
+  /* Warm neutrals (was slate). Text shades keep at least 4.5:1 on white. */
+  --color-slate-50: #f7f5ef;
+  --color-slate-100: #efece3;
+  --color-slate-200: #e4e1d8;
+  --color-slate-300: #d3cfc3;
+  --color-slate-400: #9aa298;
+  --color-slate-500: #5f6f65;
+  --color-slate-600: #4f6459;
+  --color-slate-700: #3a5046;
+  --color-slate-800: #2c4338;
+  --color-slate-900: #183428;
+  --color-slate-950: #0f2219;
+
+  /* The Everwell lime, for primary calls to action. */
+  --color-lime-brand: #e3f26f;
+  --color-lime-brand-hover: #daf058;
+}
+
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
 }
 
 body {
+  margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Bengali script needs a little more line height to stay readable. */
+html[lang="bn"] body {
+  line-height: 1.65;
+}
+
+/* Users who ask for less motion get instant jumps between sections. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

@@ -1,0 +1,511 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Database, LockKeyhole, Plus, RotateCcw, UserRound } from "lucide-react";
+import { BriefingCard } from "./BriefingCard";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { ConsentCard, DeleteHistoryDialog, SessionToolbar } from "./ConsentGate";
+import { useHackathonDemoHandler } from "./DemoControl";
+import { Hero } from "./home/Hero";
+import { MemoryCards } from "./home/MemoryCards";
+import { PatientInformation } from "./home/PatientInformation";
+import { VisitTimeline } from "./home/VisitTimeline";
+import { HospitalContext } from "./HospitalContext";
+import { useI18n } from "./LanguageProvider";
+import { VisitForm } from "./VisitForm";
+import { VisitReasonForm } from "./VisitReasonForm";
+import { HACKATHON_DEMO } from "@/data/hackathonDemo";
+import { getHospital } from "@/data/hospitals";
+import { api, ApiError } from "@/lib/api";
+import { formatDate, localize, type TranslationKey } from "@/lib/i18n";
+import type { Correction, VisitAmendmentInput } from "@/lib/schemas";
+import type {
+  Briefing,
+  DemoClock,
+  HospitalId,
+  IsoDate,
+  MemoryBackendKind,
+  Passport,
+  PatientSummary,
+  Proposals,
+} from "@/lib/types";
+import { problemText, type UiProblem } from "@/lib/uiText";
+
+/** Consent given for one patient at one hospital, and what has been read since. */
+interface Session {
+  key: string;
+  reason?: { text: string; proposed: Proposals };
+  briefing?: Briefing;
+  /** The memory cards and timeline; loaded right after consent. */
+  passport?: Passport;
+}
+
+/** A status line. Kept as a key, so it follows the language toggle. */
+interface Notice {
+  key: TranslationKey;
+  date?: IsoDate;
+}
+
+export function Dashboard({ patients }: { patients: PatientSummary[] }) {
+  const { lang, t } = useI18n();
+  const [hospitalId, setHospitalId] = useState<HospitalId>("sskm");
+  const [patientId, setPatientId] = useState(patients[0].id);
+  const [session, setSession] = useState<Session | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [passportLoading, setPassportLoading] = useState(false);
+  const [problem, setProblem] = useState<UiProblem | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [backend, setBackend] = useState<MemoryBackendKind | null>(null);
+  const [clock, setClock] = useState<DemoClock | null>(null);
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  /** Whose memory space was just erased, so the restore banner can offer it back. */
+  const [deletedPatientId, setDeletedPatientId] = useState<string | null>(null);
+  const [scrollToBriefing, setScrollToBriefing] = useState(0);
+  const consentCheckbox = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    api.listPatients().then((r) => setBackend(r.backend), () => setBackend(null));
+    api.clock().then(setClock, (err: unknown) => setProblem({ cause: err }));
+  }, []);
+
+  // Switching hospital or patient starts a new session, so consent is asked again.
+  const sessionKey = `${hospitalId}:${patientId}`;
+  const active = session?.key === sessionKey ? session : null;
+  const hospitalName = localize(getHospital(hospitalId).name, lang);
+  const patientName = patients.find((p) => p.id === patientId)?.name ?? patientId;
+  const access = { hospitalId };
+
+  /** Update the session only if it is still the one the work started in. */
+  const patchSession = (key: string, patch: Partial<Session>) =>
+    setSession((s) => (s && s.key === key ? { ...s, ...patch } : s));
+
+  /** Lost consent sends the doctor back to the consent screen. Returns true if it did. */
+  function consentLost(err: unknown): boolean {
+    if (!(err instanceof ApiError && err.code === "consent_required")) return false;
+    setSession(null);
+    setNotice({ key: "consentExpired" });
+    return true;
+  }
+
+  async function run(work: () => Promise<void>) {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await work();
+    } catch (err) {
+      if (!consentLost(err)) setProblem({ cause: err });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Read the record for the memory cards and timeline. Errors go to the caller. */
+  async function loadPassport(key: string, pid: string, hid: HospitalId) {
+    setPassportLoading(true);
+    try {
+      patchSession(key, { passport: await api.passport(pid, hid) });
+    } finally {
+      setPassportLoading(false);
+    }
+  }
+
+  const grant = () =>
+    run(async () => {
+      await api.grantConsent(patientId, access);
+      setNotice(null);
+      setDeletedPatientId(null);
+      setSession({ key: sessionKey });
+      await loadPassport(sessionKey, patientId, hospitalId);
+    });
+
+  const loadBriefing = (reason: string, proposed: Proposals) =>
+    run(async () => {
+      const briefing = await api.briefing(patientId, reason, access, proposed);
+      setNotice(null);
+      patchSession(sessionKey, { reason: { text: reason, proposed }, briefing });
+    });
+
+  /** Reload after a change, keeping today's reason. Errors go to the caller. */
+  async function refresh() {
+    const reloads: Promise<void>[] = [loadPassport(sessionKey, patientId, hospitalId)];
+    if (active?.reason) {
+      const reason = active.reason;
+      reloads.push(
+        api.briefing(patientId, reason.text, access, reason.proposed).then((briefing) => patchSession(sessionKey, { reason, briefing })),
+      );
+    }
+    await Promise.all(reloads);
+  }
+
+  /** Errors after a save are shown on the page; lost consent ends the session. */
+  const refreshAfterChange = () =>
+    refresh().catch((err: unknown) => {
+      if (!consentLost(err)) setProblem({ cause: err });
+    });
+
+  async function handleCorrect(correction: Correction) {
+    try {
+      await api.correct(patientId, correction, access);
+    } catch (err) {
+      consentLost(err);
+      throw err; // The medicine row shows what went wrong.
+    }
+    // Saved. The row stays busy until the briefing has reloaded without it.
+    await refreshAfterChange();
+    setNotice({ key: "correctionSaved" });
+  }
+
+  async function handleAmend(visitId: string, amendment: VisitAmendmentInput) {
+    try {
+      await api.amendVisit(patientId, visitId, amendment, access);
+    } catch (err) {
+      consentLost(err);
+      throw err; // The timeline editor shows what went wrong.
+    }
+    await refreshAfterChange();
+    setNotice({ key: "tlCorrectionSaved" });
+  }
+
+  const endSession = () =>
+    run(async () => {
+      await api.revokeConsent(patientId, hospitalId);
+      setSession(null);
+    });
+
+  /** Confirmed in the delete dialog. */
+  const deleteHistory = () =>
+    run(async () => {
+      await api.deletePatientHistory(patientId, hospitalId);
+      setSession(null); // Consent went with the memory space.
+      setDeletedPatientId(patientId);
+      setNotice({ key: "historyDeleted" });
+    });
+
+  /** Put the erased demo patient back to their scripted TEST DATA history. */
+  const restorePatient = () =>
+    run(async () => {
+      const r = await api.restoreDemo(patientId);
+      setBackend(r.backend);
+      setClock(r.clock);
+      setSession(null);
+      setDeletedPatientId(null);
+      setNotice({ key: "memRestored" });
+    });
+
+  const resetDemo = () =>
+    run(async () => {
+      const r = await api.resetDemo();
+      setBackend(r.backend);
+      setClock(r.clock);
+      setSession(null);
+      setDeletedPatientId(null);
+      setNotice({ key: "demoReset" });
+    }).finally(() => setConfirmingReset(false)); // Errors show on the page, so close either way.
+
+  /**
+   * The header's "Load Hackathon Demo": Ramesh Das back to his one SSKM visit,
+   * then straight to today's NRS briefing with a proposed prescription that
+   * trips both alerts. Consent is recorded for this test patient so the demo
+   * is one click; any other patient still goes through the consent screen.
+   */
+  useHackathonDemoHandler(() => {
+    const { patientId: demoPatient, hospitalId: demoHospital, visitReason, proposed } = HACKATHON_DEMO;
+    const demoAccess = { hospitalId: demoHospital };
+    const demoKey = `${demoHospital}:${demoPatient}`;
+    return run(async () => {
+      setSession(null);
+      setNotice(null);
+      setConfirmingReset(false);
+      setDeletedPatientId(null);
+      const r = await api.loadHackathonDemo();
+      setBackend(r.backend);
+      setClock(r.clock);
+      setHospitalId(demoHospital);
+      setPatientId(demoPatient);
+      await api.grantConsent(demoPatient, demoAccess);
+      const [briefing, passport] = await Promise.all([
+        api.briefing(demoPatient, visitReason, demoAccess, proposed),
+        api.passport(demoPatient, demoHospital),
+      ]);
+      setSession({ key: demoKey, reason: { text: visitReason, proposed }, briefing, passport });
+      setNotice({ key: "demoLoaded" });
+      setScrollToBriefing((n) => n + 1);
+    });
+  });
+
+  // After the demo loads, bring both alert banners into view.
+  useEffect(() => {
+    if (scrollToBriefing) document.getElementById("briefing")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [scrollToBriefing]);
+
+  /** Days pass: earlier consent lapses on the server, so start again at the consent screen. */
+  const moveClock = (date: IsoDate) =>
+    run(async () => {
+      const next = await api.moveClock(date);
+      setClock(next);
+      setSession(null);
+      setNotice({ key: "clockMoved", date: next.today });
+    });
+
+  function switchTo(next: { hospitalId?: HospitalId; patientId?: string }) {
+    if (next.hospitalId) setHospitalId(next.hospitalId);
+    if (next.patientId) setPatientId(next.patientId);
+    setNotice(null);
+    setProblem(null);
+  }
+
+  /** "Enable Sharing" on the consent card: only the patient's tick opens the record. */
+  function focusConsent() {
+    const box = consentCheckbox.current;
+    if (!box) return;
+    box.closest("section")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    box.focus({ preventScroll: true });
+  }
+
+  const today = active?.briefing?.asOf ?? clock?.today;
+  const deleted = deletedPatientId === patientId && !active;
+
+  return (
+    <main className="main-content flex-1">
+      <Hero />
+
+      {/* 01 Patient memory: where, who, consent, and what travels with them */}
+      <section id="patient-memory" className="section" aria-labelledby="memory-heading">
+        <div className="section-top">
+          <div>
+            <div className="eyebrow">{t("memEyebrow")}</div>
+            <h2 id="memory-heading">
+              {t("memTitle1")}
+              <br />
+              <span className="serif">{t("memTitle2")}</span>
+            </h2>
+          </div>
+          <p className="section-aside">{t("memAside")}</p>
+        </div>
+
+        <div className="space-y-5">
+          <HospitalContext
+            hospitalId={hospitalId}
+            onHospitalChange={(id) => switchTo({ hospitalId: id })}
+            clock={clock}
+            onMoveClock={moveClock}
+            busy={busy}
+          />
+
+          {/* Patient and demo data */}
+          <div className="hospital-switcher-bar !mb-0">
+            <label className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+              <span className="hospital-switcher-meta shrink-0">
+                <UserRound className="size-4" aria-hidden />
+                {t("patient")}
+              </span>
+              <select
+                value={patientId}
+                onChange={(e) => switchTo({ patientId: e.target.value })}
+                className="min-h-10 min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-900 sm:flex-none focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+              >
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.id})
+                  </option>
+                ))}
+              </select>
+            </label>
+            {backend && (
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                <Database className="size-3.5" aria-hidden />
+                {backend === "geniffy" ? t("backendGeniffy") : t("backendMock")}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => setConfirmingReset(true)}
+              aria-haspopup="dialog"
+              disabled={busy}
+              className="mini-action-btn ml-auto min-h-10"
+            >
+              <RotateCcw className="size-4" aria-hidden />
+              {t("resetDemo")}
+            </button>
+          </div>
+
+          {notice && (
+            <p role="status" className="rounded-[20px] border border-teal-300 bg-teal-50 px-4 py-2.5 text-sm font-semibold text-teal-900">
+              {t(notice.key, notice.date ? { date: formatDate(notice.date, lang) } : undefined)}
+            </p>
+          )}
+          {problem && (
+            <p role="alert" className="rounded-[20px] border border-red-300 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-800">
+              {problemText(problem, lang)}
+            </p>
+          )}
+
+          {deleted && (
+            <div className="memory-cleared-banner !mb-0" role="status">
+              <span>{t("memDeletedBanner")}</span>
+              <button type="button" className="button button-green" onClick={restorePatient} disabled={busy}>
+                <RotateCcw size={15} aria-hidden />
+                {t("memRestore")}
+              </button>
+            </div>
+          )}
+
+          {active ? (
+            <SessionToolbar
+              patientName={patientName}
+              hospitalName={hospitalName}
+              onEndSession={endSession}
+              onRequestDelete={() => setConfirmingDelete(true)}
+            />
+          ) : (
+            <ConsentCard
+              key={sessionKey}
+              patientName={patientName}
+              hospitalName={hospitalName}
+              loading={busy}
+              onGrant={grant}
+              checkboxRef={consentCheckbox}
+            />
+          )}
+
+          <MemoryCards
+            passport={active?.passport ?? null}
+            loading={Boolean(active) && passportLoading}
+            consentActive={Boolean(active)}
+            busy={busy}
+            onEnableSharing={focusConsent}
+            onPauseSharing={endSession}
+            onRequestDelete={() => setConfirmingDelete(true)}
+          />
+        </div>
+      </section>
+
+      {/* 02 Live briefing */}
+      <section id="doctor-briefing" className="hospital-story briefing-panel" aria-labelledby="briefing-heading">
+        <div className="briefing-panel-head">
+          <div>
+            <div className="eyebrow">{t("brEyebrow")}</div>
+            <h2 id="briefing-heading">
+              {t("brTitle1")}
+              <br />
+              <span className="serif">{t("brTitle2")}</span>
+            </h2>
+            <p className="briefing-lead">{t("brSubtitle")}</p>
+          </div>
+          <div className="flex items-center gap-3">
+            {backend && (
+              <span className="briefing-mode-pill font-semibold text-teal-900">
+                {backend === "geniffy" ? t("brSourceLive") : t("brSourceMock")}
+              </span>
+            )}
+            <span className="story-cross hidden md:flex" aria-hidden="true">
+              <Plus size={96} strokeWidth={2.2} />
+            </span>
+          </div>
+        </div>
+
+        <div className="min-w-0">
+          {!active && (
+            <div className="briefing-locked">
+              <LockKeyhole className="size-5 shrink-0" aria-hidden />
+              <p>{t("brConsentBlocked")}</p>
+              <a href="#patient-memory" className="button button-green">
+                {t("openRecord")}
+              </a>
+            </div>
+          )}
+          {active && !active.briefing && (
+            <VisitReasonForm
+              initialReason={active.reason?.text}
+              initialProposed={active.reason?.proposed}
+              loading={busy}
+              onSubmit={loadBriefing}
+            />
+          )}
+          {active?.briefing && (
+            <BriefingCard
+              briefing={active.briefing}
+              currentHospitalId={hospitalId}
+              onCorrect={handleCorrect}
+              onChangeReason={() => patchSession(sessionKey, { briefing: undefined })}
+            />
+          )}
+        </div>
+      </section>
+
+      {/* 03 Visit timeline */}
+      <VisitTimeline passport={active?.passport ?? null} loading={Boolean(active) && passportLoading} onAmend={handleAmend} />
+
+      {/* 04 Add a visit */}
+      <section id="add-visit" className="appointment-section add-visit-panel" aria-labelledby="add-visit-heading">
+        <div className="appointment-copy">
+          <div className="eyebrow">{t("avEyebrow")}</div>
+          <h2 id="add-visit-heading">
+            {t("avTitle1")}
+            <br />
+            {t("avTitle2Prefix")} <span className="serif">{t("avTitle2Serif")}</span>
+          </h2>
+          <p>{t("avDescription")}</p>
+
+          <div className="privacy-note">
+            <LockKeyhole size={18} className="shrink-0" aria-hidden />
+            <span>
+              {t("avPrivacy1")}
+              <br />
+              {t("avPrivacy2")}
+            </span>
+          </div>
+
+          <p className="request-note">{t("avDisclaimer")}</p>
+        </div>
+
+        <div className="appointment-form-wrap min-w-0">
+          {active && today ? (
+            <VisitForm
+              key={`${sessionKey}:${today}`}
+              patientId={patientId}
+              hospitalId={hospitalId}
+              hospitalName={hospitalName}
+              date={today}
+              onError={consentLost}
+              onSaved={() => {
+                setNotice(null);
+                void refreshAfterChange();
+              }}
+            />
+          ) : (
+            <div className="briefing-locked briefing-locked-light">
+              <LockKeyhole className="size-5 shrink-0" aria-hidden />
+              <p>{t("avLocked")}</p>
+              <a href="#patient-memory" className="button button-green">
+                {t("openRecord")}
+              </a>
+            </div>
+          )}
+          <p className="form-footnote">{t("avFootnote")}</p>
+        </div>
+      </section>
+
+      {/* 05 Guide */}
+      <PatientInformation />
+
+      <ConfirmDialog
+        open={confirmingReset}
+        title={t("resetTitle")}
+        confirmLabel={t("resetDemo")}
+        onClose={() => setConfirmingReset(false)}
+        onConfirm={resetDemo}
+      >
+        <p>{t("resetConfirm")}</p>
+      </ConfirmDialog>
+
+      <DeleteHistoryDialog
+        open={confirmingDelete}
+        patientName={patientName}
+        onClose={() => setConfirmingDelete(false)}
+        onConfirm={deleteHistory}
+      />
+    </main>
+  );
+}
