@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The original Everwell Vite prototype: its own app, with its own config.
+    "frontend/**",
+    "backend/**",
   ]),
 ]);
 

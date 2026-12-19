@@ -166,4 +166,5 @@ Anthropic, so use test documents only.
 | `test_geniffy.py` | Geniffy SDK smoke test (save, wait, briefing, forget). Needs `pip install geniffy`; reads the key from `.env.local` |
 | `.agents/mcp_config.example.json` | Geniffy MCP server config for coding agents (Path 2). Copy to `.agents/mcp_config.json`, which is git-ignored |
 | `AGENTS.md` | Next.js agent notes, then the Buildathon rules for coding agents |
+| `frontend/`, `backend/README.md` | The original Everwell prototype (React + Vite, demo data in the browser) and its backend contract, kept as they were. Not part of the Next.js build; the app above supersedes it |
 | `src/data/` | Hospitals, the TEST DATA history (dates relative to today) and the hackathon demo scenario |
