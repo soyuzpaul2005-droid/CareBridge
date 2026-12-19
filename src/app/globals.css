@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * CareBridge theme, Everwell design: warm cream page, deep green ink, lime for
+ * CareBridge theme, Everwell design: pale mint page, deep green ink, lime for
  * the big calls to action. The section shells are plain CSS in everwell.css.
  *
  * The components inside them are written with Tailwind's teal and slate
@@ -12,7 +12,7 @@
  */
 
 :root {
-  --background: #faf8f3;
+  --background: #dfece2;
   --foreground: #183428;
 }
 
@@ -37,11 +37,11 @@
   --color-teal-900: #12281f;
   --color-teal-950: #0b1a13;
 
-  /* Warm neutrals (was slate). Text shades keep at least 4.5:1 on white. */
-  --color-slate-50: #f7f5ef;
-  --color-slate-100: #efece3;
-  --color-slate-200: #e4e1d8;
-  --color-slate-300: #d3cfc3;
+  /* Mint-tinted neutrals (was slate). Text shades keep at least 4.5:1 on white. */
+  --color-slate-50: #f3f8f4;
+  --color-slate-100: #e8f1ea;
+  --color-slate-200: #d3e2d7;
+  --color-slate-300: #bccfc1;
   --color-slate-400: #9aa298;
   --color-slate-500: #5f6f65;
   --color-slate-600: #4f6459;

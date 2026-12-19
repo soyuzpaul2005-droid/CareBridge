@@ -38,7 +38,7 @@
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(250, 248, 243, 0.92);
+  background: rgba(246, 251, 247, 0.92);
   backdrop-filter: blur(10px);
 }
 
@@ -61,7 +61,7 @@
 }
 
 .brand-light {
-  color: #faf8f3;
+  color: #f6fbf7;
 }
 
 .brand-mark {
@@ -146,7 +146,7 @@
 
 .button-green {
   background: #183428;
-  color: #faf8f3;
+  color: #f6fbf7;
 }
 
 .button-green:hover {
@@ -254,7 +254,7 @@
   gap: 16px;
   padding: 18px 22px;
   border-radius: 22px;
-  background: rgba(247, 245, 240, 0.92);
+  background: rgba(240, 247, 242, 0.92);
   backdrop-filter: blur(10px);
   color: #183428;
   text-decoration: none;
@@ -303,8 +303,8 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   margin-top: 18px;
-  border-top: 1px solid #e4e1d8;
-  border-bottom: 1px solid #e4e1d8;
+  border-top: 1px solid #cadbcf;
+  border-bottom: 1px solid #cadbcf;
 }
 
 .shortcut-item {
@@ -314,7 +314,7 @@
   padding: 20px 22px;
   text-decoration: none;
   color: #183428;
-  border-right: 1px solid #e4e1d8;
+  border-right: 1px solid #cadbcf;
   transition: background-color 0.18s ease;
 }
 
@@ -350,7 +350,7 @@
 
 .shortcut-body span {
   font-size: 0.74rem;
-  color: #5b6d63;
+  color: #4f6158;
 }
 
 .shortcut-arrow {
@@ -370,7 +370,7 @@
   font-size: 0.66rem;
   font-weight: 600;
   letter-spacing: 0.18em;
-  color: #5b6d63;
+  color: #4f6158;
 }
 
 /* Shared sections */
@@ -408,7 +408,7 @@
   margin: 0;
   font-size: 0.88rem;
   line-height: 1.6;
-  color: #5b6d63;
+  color: #4f6158;
 }
 
 /* 01 Specialties */
@@ -420,9 +420,9 @@
 
 .specialty-card {
   text-align: left;
-  border: 1px solid #e6e3da;
+  border: 1px solid #d3e2d7;
   border-radius: 24px;
-  background: #f4f2ec;
+  background: #eef5ef;
   padding: 26px 26px 28px;
   cursor: pointer;
   transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
@@ -430,8 +430,8 @@
 
 .specialty-card:hover {
   transform: translateY(-2px);
-  background: #efece4;
-  border-color: #d8d4c8;
+  background: #e6f0e8;
+  border-color: #c2d4c7;
 }
 
 .specialty-card-head {
@@ -446,7 +446,7 @@
 }
 
 .specialty-toggle {
-  color: #6b7b72;
+  color: #566860;
 }
 
 .specialty-card h3 {
@@ -460,13 +460,13 @@
   margin: 0;
   font-size: 0.82rem;
   line-height: 1.55;
-  color: #5b6d63;
+  color: #4f6158;
 }
 
 .specialty-details {
   margin-top: 12px !important;
   padding-top: 12px;
-  border-top: 1px solid #dedad0;
+  border-top: 1px solid #c7d8cc;
   color: #364f42 !important;
 }
 
@@ -539,7 +539,7 @@
 .doctor-search label {
   display: block;
   font-size: 0.76rem;
-  color: #5b6d63;
+  color: #4f6158;
   margin-bottom: 10px;
 }
 
@@ -549,7 +549,7 @@
   gap: 10px;
   border-bottom: 1px solid #d7d3c8;
   padding-bottom: 10px;
-  color: #6b7b72;
+  color: #566860;
 }
 
 .doctor-search-input input {
@@ -573,9 +573,9 @@
 }
 
 .filter-row button {
-  border: 1px solid #dedad0;
+  border: 1px solid #c7d8cc;
   border-radius: 999px;
-  background: #faf8f3;
+  background: #f6fbf7;
   color: #324a3f;
   padding: 9px 18px;
   font-size: 0.78rem;
@@ -587,11 +587,11 @@
 .filter-row button[aria-pressed='true'] {
   background: #183428;
   border-color: #183428;
-  color: #faf8f3;
+  color: #f6fbf7;
 }
 
 .doctor-list {
-  border-top: 1px solid #e4e1d8;
+  border-top: 1px solid #cadbcf;
 }
 
 .doctor-row {
@@ -600,14 +600,14 @@
   align-items: center;
   gap: 20px;
   padding: 24px 0;
-  border-bottom: 1px solid #e4e1d8;
+  border-bottom: 1px solid #cadbcf;
 }
 
 .doctor-avatar {
   width: 52px;
   height: 52px;
   border-radius: 999px;
-  background: #edeae1;
+  background: #e3eee6;
   color: #2f463b;
   display: inline-flex;
   align-items: center;
@@ -626,13 +626,13 @@
 .doctor-meta p {
   margin: 0;
   font-size: 0.8rem;
-  color: #5b6d63;
+  color: #4f6158;
 }
 
 .specialty-tag {
-  border: 1px solid #e4e1d8;
+  border: 1px solid #cadbcf;
   border-radius: 999px;
-  background: #faf8f3;
+  background: #f6fbf7;
   padding: 7px 14px;
   font-size: 0.74rem;
   color: #4f6459;
@@ -645,26 +645,26 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  border-bottom: 1px solid #e4e1d8;
+  border-bottom: 1px solid #cadbcf;
 }
 
 .empty-state p {
   margin: 0;
   font-size: 0.9rem;
-  color: #5b6d63;
+  color: #4f6158;
 }
 
 .sample-note {
   margin: 18px 0 0;
   font-size: 0.74rem;
-  color: #77827b;
+  color: #5b6a61;
 }
 
 /* 04 Appointment */
 .appointment-section {
   margin: 24px 0 36px;
   border-radius: 28px;
-  background: #f4f2ec;
+  background: #eef5ef;
   border: 1px solid #e7e4db;
   padding: 56px 52px;
   display: grid;
@@ -677,7 +677,7 @@
   margin: 18px 0 0;
   font-size: 0.88rem;
   line-height: 1.65;
-  color: #5b6d63;
+  color: #4f6158;
   max-width: 340px;
 }
 
@@ -688,14 +688,14 @@
   gap: 12px;
   font-size: 0.76rem;
   line-height: 1.55;
-  color: #5b6d63;
+  color: #4f6158;
 }
 
 .request-note {
   margin-top: 22px !important;
   font-size: 0.74rem !important;
   line-height: 1.6 !important;
-  color: #77827b !important;
+  color: #5b6a61 !important;
 }
 
 .appointment-form-wrap {
@@ -719,16 +719,16 @@
 
 .optional {
   font-weight: 400;
-  color: #7d8780;
+  color: #5f6c64;
 }
 
 .form-grid input,
 .form-grid select {
   width: 100%;
   height: 46px;
-  border: 1px solid #e2dfd5;
+  border: 1px solid #cfdfd3;
   border-radius: 14px;
-  background: #fcfbf8;
+  background: #fafdfa;
   padding: 0 15px;
   font-size: 0.88rem;
   color: #183428;
@@ -772,7 +772,7 @@
 .form-footnote {
   margin: 12px 0 0;
   font-size: 0.7rem;
-  color: #7d8780;
+  color: #5f6c64;
 }
 
 .field-error {
@@ -783,8 +783,8 @@
 
 .form-success {
   border-radius: 22px;
-  background: #fcfbf8;
-  border: 1px solid #e2dfd5;
+  background: #fafdfa;
+  border: 1px solid #cfdfd3;
   padding: 36px 32px;
   color: #183428;
 }
@@ -799,7 +799,7 @@
   margin: 0 0 22px;
   font-size: 0.88rem;
   line-height: 1.6;
-  color: #5b6d63;
+  color: #4f6158;
 }
 
 /* 05 FAQ */
@@ -813,15 +813,15 @@
 .patient-info-sub {
   margin: 18px 0 18px;
   font-size: 0.88rem;
-  color: #5b6d63;
+  color: #4f6158;
 }
 
 .faq-list {
-  border-top: 1px solid #e4e1d8;
+  border-top: 1px solid #cadbcf;
 }
 
 .faq-item {
-  border-bottom: 1px solid #e4e1d8;
+  border-bottom: 1px solid #cadbcf;
 }
 
 .faq-trigger {
@@ -844,7 +844,7 @@
   margin: 0 0 22px;
   font-size: 0.86rem;
   line-height: 1.65;
-  color: #5b6d63;
+  color: #4f6158;
   max-width: 560px;
 }
 
@@ -852,7 +852,7 @@
 .site-footer {
   margin-top: auto;
   background: #173226;
-  color: #faf8f3;
+  color: #f6fbf7;
 }
 
 .site-footer-inner {
@@ -890,8 +890,8 @@
   width: 44px;
   height: 44px;
   border-radius: 999px;
-  border: 1px solid rgba(250, 248, 243, 0.25);
-  color: #faf8f3;
+  border: 1px solid rgba(246, 251, 247, 0.25);
+  color: #f6fbf7;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -900,7 +900,7 @@
 }
 
 .scroll-top-btn:hover {
-  background: rgba(250, 248, 243, 0.1);
+  background: rgba(246, 251, 247, 0.1);
 }
 
 .footer-nav {
@@ -912,30 +912,30 @@
 
 .footer-nav a {
   text-decoration: none;
-  color: rgba(250, 248, 243, 0.72);
+  color: rgba(246, 251, 247, 0.72);
   font-size: 0.82rem;
 }
 
 .footer-nav a:hover {
-  color: #faf8f3;
+  color: #f6fbf7;
 }
 
 .footer-bottom {
   padding-top: 24px;
-  border-top: 1px solid rgba(250, 248, 243, 0.14);
+  border-top: 1px solid rgba(246, 251, 247, 0.14);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
   font-size: 0.72rem;
-  color: rgba(250, 248, 243, 0.6);
+  color: rgba(246, 251, 247, 0.6);
 }
 
 .footer-disclaimer {
   margin: 14px 0 0;
   font-size: 0.7rem;
   line-height: 1.6;
-  color: rgba(250, 248, 243, 0.5);
+  color: rgba(246, 251, 247, 0.5);
 }
 
 @media (max-width: 960px) {
@@ -964,7 +964,7 @@
 
   .shortcut-item {
     border-right: 0;
-    border-bottom: 1px solid #e4e1d8;
+    border-bottom: 1px solid #cadbcf;
   }
 
   .shortcut-item:last-child {
@@ -1032,10 +1032,10 @@
 .lang-toggle {
   display: inline-flex;
   align-items: center;
-  border: 1px solid #dedad0;
+  border: 1px solid #c7d8cc;
   border-radius: 999px;
   padding: 3px;
-  background: #f4f2ec;
+  background: #eef5ef;
 }
 
 .lang-toggle button {
@@ -1052,13 +1052,13 @@
 
 .lang-toggle button[aria-pressed='true'] {
   background: #183428;
-  color: #faf8f3;
+  color: #f6fbf7;
 }
 
 .demo-badge {
-  border: 1px solid #dedad0;
+  border: 1px solid #c7d8cc;
   border-radius: 999px;
-  background: #f4f2ec;
+  background: #eef5ef;
   color: #4f6459;
   padding: 7px 12px;
   font-size: 0.72rem;
@@ -1076,8 +1076,8 @@
   margin-bottom: 24px;
   padding: 14px 18px;
   border-radius: 20px;
-  background: #f4f2ec;
-  border: 1px solid #e6e3da;
+  background: #eef5ef;
+  border: 1px solid #d3e2d7;
 }
 
 .hospital-switcher-meta {
@@ -1096,9 +1096,9 @@
 }
 
 .hospital-pills button {
-  border: 1px solid #dedad0;
+  border: 1px solid #c7d8cc;
   border-radius: 999px;
-  background: #faf8f3;
+  background: #f6fbf7;
   color: #324a3f;
   padding: 8px 15px;
   font-size: 0.76rem;
@@ -1110,7 +1110,7 @@
 .hospital-pills button[aria-pressed='true'] {
   background: #183428;
   border-color: #183428;
-  color: #faf8f3;
+  color: #f6fbf7;
 }
 
 .memory-cleared-banner {
@@ -1136,13 +1136,13 @@
 
 .memory-card:hover {
   transform: none;
-  background: #f4f2ec;
+  background: #eef5ef;
 }
 
 .memory-pill-count {
   border-radius: 999px;
-  border: 1px solid #dedad0;
-  background: #faf8f3;
+  border: 1px solid #c7d8cc;
+  background: #f6fbf7;
   color: #2f483b;
   padding: 4px 10px;
   font-size: 0.7rem;
@@ -1180,7 +1180,7 @@
 }
 
 .memory-meta-inline {
-  color: #6b7b72;
+  color: #566860;
 }
 
 .lab-recent-dot {
@@ -1192,7 +1192,7 @@
   margin-top: auto !important;
   padding-top: 12px;
   font-size: 0.72rem !important;
-  color: #6b7b72 !important;
+  color: #566860 !important;
 }
 
 .hospital-chip-row {
@@ -1204,8 +1204,8 @@
 
 .mini-tag {
   border-radius: 999px;
-  border: 1px solid #dedad0;
-  background: #faf8f3;
+  border: 1px solid #c7d8cc;
+  background: #f6fbf7;
   color: #2c4338;
   padding: 4px 10px;
   font-size: 0.7rem;
@@ -1225,7 +1225,7 @@
   gap: 6px;
   border: 1px solid #d5d0c4;
   border-radius: 999px;
-  background: #faf8f3;
+  background: #f6fbf7;
   color: #183428;
   padding: 7px 13px;
   font-size: 0.74rem;
@@ -1246,7 +1246,7 @@
 .mini-action-active {
   background: #183428;
   border-color: #183428;
-  color: #faf8f3;
+  color: #f6fbf7;
 }
 
 .mini-action-active:hover:not(:disabled) {
@@ -1299,7 +1299,7 @@
   height: 46px;
   border: 1px solid rgba(24, 52, 40, 0.18);
   border-radius: 14px;
-  background: rgba(250, 248, 243, 0.92);
+  background: rgba(246, 251, 247, 0.92);
   padding: 0 16px;
   font-size: 0.9rem;
   color: #183428;
@@ -1309,7 +1309,7 @@
 
 .briefing-input-group input:focus {
   border-color: #183428;
-  background: #faf8f3;
+  background: #f6fbf7;
 }
 
 .briefing-chips {
@@ -1321,7 +1321,7 @@
 .briefing-chips button {
   border: 1px solid rgba(24, 52, 40, 0.22);
   border-radius: 999px;
-  background: rgba(250, 248, 243, 0.65);
+  background: rgba(246, 251, 247, 0.65);
   color: #183428;
   padding: 6px 13px;
   font-size: 0.74rem;
@@ -1332,7 +1332,7 @@
 .briefing-chips button.chip-active {
   background: #183428;
   border-color: #183428;
-  color: #faf8f3;
+  color: #f6fbf7;
 }
 
 .briefing-action-row {
@@ -1414,7 +1414,7 @@
 
 .briefing-col {
   border-radius: 18px;
-  background: rgba(250, 248, 243, 0.9);
+  background: rgba(246, 251, 247, 0.9);
   border: 1px solid rgba(24, 52, 40, 0.12);
   padding: 16px;
 }
@@ -1455,7 +1455,7 @@
 
 .briefing-col li span {
   font-size: 0.72rem;
-  color: #5b6d63;
+  color: #4f6158;
 }
 
 .briefing-item-danger strong {
@@ -1465,7 +1465,7 @@
 .briefing-empty {
   margin: 0;
   font-size: 0.76rem;
-  color: #6b7b72;
+  color: #566860;
 }
 
 .briefing-med-row {
@@ -1481,7 +1481,7 @@
   gap: 5px;
   border: 1px solid #d4d0c5;
   border-radius: 999px;
-  background: #faf8f3;
+  background: #f6fbf7;
   color: #183428;
   padding: 4px 10px;
   font-size: 0.68rem;
@@ -1492,7 +1492,7 @@
 .dose-btn-primary {
   background: #183428;
   border-color: #183428;
-  color: #faf8f3;
+  color: #f6fbf7;
 }
 
 .dose-btn-danger {
@@ -1510,7 +1510,7 @@
 
 .dose-editor input {
   height: 34px;
-  border: 1px solid #cfc9bc;
+  border: 1px solid #bfd1c4;
   border-radius: 10px;
   background: #fff;
   padding: 0 10px;
@@ -1525,7 +1525,7 @@
 
 /* Section 03: Visit Timeline */
 .visit-row-wrap {
-  border-bottom: 1px solid #e4e1d8;
+  border-bottom: 1px solid #cadbcf;
 }
 
 .visit-row {
@@ -1543,12 +1543,12 @@
 .visit-date {
   font-size: 0.78rem;
   font-weight: 600;
-  color: #5b6d63;
+  color: #4f6158;
 }
 
 .hospital-pill {
   border-radius: 999px;
-  background: #edeae1;
+  background: #e3eee6;
   color: #183428;
   padding: 4px 10px;
   font-size: 0.7rem;
@@ -1588,9 +1588,9 @@
 
 .visit-inline-editor input {
   height: 40px;
-  border: 1px solid #dad6ca;
+  border: 1px solid #c5d6ca;
   border-radius: 12px;
-  background: #fcfbf8;
+  background: #fafdfa;
   padding: 0 12px;
   font-size: 0.84rem;
 }
@@ -1613,9 +1613,9 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  border: 1px solid #dedad0;
+  border: 1px solid #c7d8cc;
   border-radius: 999px;
-  background: #fcfbf8;
+  background: #fafdfa;
   color: #324a3f;
   padding: 8px 16px;
   font-size: 0.78rem;
@@ -1626,13 +1626,13 @@
 .capture-tabs button[aria-selected='true'] {
   background: #183428;
   border-color: #183428;
-  color: #faf8f3;
+  color: #f6fbf7;
 }
 
 .capture-panel {
-  border: 1px solid #e2dfd5;
+  border: 1px solid #cfdfd3;
   border-radius: 18px;
-  background: #fcfbf8;
+  background: #fafdfa;
   padding: 18px;
   margin-bottom: 20px;
 }
@@ -1646,7 +1646,7 @@
 .capture-panel > p {
   margin: 0 0 14px;
   font-size: 0.78rem;
-  color: #5b6d63;
+  color: #4f6158;
 }
 
 .voice-controls {
@@ -1660,14 +1660,14 @@
 .capture-hint {
   margin: 8px 0;
   font-size: 0.74rem;
-  color: #6b7b72;
+  color: #566860;
 }
 
 .capture-textarea {
   width: 100%;
-  border: 1px solid #e2dfd5;
+  border: 1px solid #cfdfd3;
   border-radius: 12px;
-  background: #faf8f3;
+  background: #f6fbf7;
   padding: 10px 12px;
   font-size: 0.84rem;
   color: #183428;
@@ -1681,9 +1681,9 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1.5px dashed #cfc9bc;
+  border: 1.5px dashed #bfd1c4;
   border-radius: 14px;
-  background: #faf8f3;
+  background: #f6fbf7;
   padding: 22px 16px;
   font-size: 0.8rem;
   color: #4f6459;
@@ -1756,7 +1756,7 @@ section[id] {
 
 .lang-toggle button[aria-checked='true'] {
   background: #183428;
-  color: #faf8f3;
+  color: #f6fbf7;
 }
 
 .lang-toggle button:focus-visible,
@@ -1778,7 +1778,7 @@ section[id] {
 .mini-action-btn[aria-pressed='true'] {
   background: #183428;
   border-color: #183428;
-  color: #faf8f3;
+  color: #f6fbf7;
 }
 
 /* 02: the briefing needs the full panel width for its three columns. */
@@ -1810,7 +1810,7 @@ section[id] {
   align-items: center;
   gap: 14px;
   border-radius: 22px;
-  background: rgba(250, 248, 243, 0.72);
+  background: rgba(246, 251, 247, 0.72);
   border: 1px solid rgba(24, 52, 40, 0.16);
   padding: 20px 22px;
   color: #183428;
@@ -1824,8 +1824,8 @@ section[id] {
 }
 
 .briefing-locked-light {
-  background: #fcfbf8;
-  border-color: #e2dfd5;
+  background: #fafdfa;
+  border-color: #cfdfd3;
 }
 
 /* 03: the correction editor's labels sit above their inputs. */
@@ -1974,4 +1974,16 @@ section[id] {
   .footer-nav {
     row-gap: 4px;
   }
+}
+
+/* Mint page (Everwell refresh): the header and hero shortcuts sit on #dfece2. */
+.site-header {
+  background: rgba(223, 236, 226, 0.92);
+}
+
+.care-shortcuts {
+  border: 1px solid #cadbcf;
+  border-radius: 18px;
+  background: rgba(246, 251, 247, 0.7);
+  overflow: hidden;
 }
