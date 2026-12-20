@@ -84,10 +84,10 @@ export function HospitalContext({ hospitalId, onHospitalChange, clock, onMoveClo
                 type="button"
                 aria-pressed={active}
                 onClick={() => onHospitalChange(h.id)}
-                className={`flex min-w-0 items-center gap-2 rounded-2xl border-2 px-2.5 py-3 text-left sm:gap-3 sm:px-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+                className={`flex min-w-0 cursor-pointer items-center gap-2 rounded-2xl border-2 px-2.5 py-3 text-left sm:gap-3 sm:px-3 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
                   active
                     ? "border-teal-700 bg-teal-700 text-white shadow-md"
-                    : "border-slate-200 bg-white text-slate-800 hover:border-teal-600 hover:bg-teal-50/50"
+                    : "border-[#e6e3da] bg-[#faf8f3] text-slate-800 hover:-translate-y-0.5 hover:border-[#d2cdc0] hover:bg-[#efece4]"
                 }`}
               >
                 <Building2 className={`size-5 shrink-0 sm:size-6 ${active ? "text-teal-100" : "text-teal-700"}`} aria-hidden />
