@@ -52,7 +52,7 @@ export function patientStorageKind(): PatientStorageKind {
   return hasMongoConfigured() ? "mongodb" : "memory";
 }
 
-export async function listAllPatients(): Promise<PatientSummary[]> {
+export async function listAllPatients(options?: { includeDemo?: boolean }): Promise<PatientSummary[]> {
   const demo = demoMap();
   const db = await getMongoDb();
   let docs: PatientDoc[];
@@ -78,6 +78,10 @@ export async function listAllPatients(): Promise<PatientSummary[]> {
     }
   }
 
+  if (!options?.includeDemo) {
+    return realPatients;
+  }
+
   const demoPatients = DEMO_PATIENTS.map((p) => {
     const ov = demoOverrides.get(p.id);
     if (!ov) return toSummary({ ...p, isDemo: true });
@@ -88,7 +92,6 @@ export async function listAllPatients(): Promise<PatientSummary[]> {
     });
   });
 
-  // Real patients added to the database appear first, followed by demo patients.
   return [...realPatients, ...demoPatients];
 }
 

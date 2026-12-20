@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowUpRight, LoaderCircle, Plus, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, LoaderCircle, Plus, ShieldCheck, UserRound } from "lucide-react";
 import { LANGUAGES } from "@/lib/i18n";
+import { useAuth } from "./AuthProvider";
 import { useDemoControl } from "./DemoControl";
 import { useI18n } from "./LanguageProvider";
 
@@ -19,6 +20,7 @@ const NAV = [
  */
 export function Header() {
   const { lang, setLang, t } = useI18n();
+  const { isAdmin, openModal } = useAuth();
   const demo = useDemoControl();
 
   return (
@@ -61,9 +63,7 @@ export function Header() {
             ))}
           </div>
 
-          <span className="demo-badge">{t("consentTitle")}</span>
-
-          {demo.available && (
+          {isAdmin && demo.available && (
             <button
               type="button"
               onClick={demo.load}
@@ -81,6 +81,21 @@ export function Header() {
               )}
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={openModal}
+            aria-label={isAdmin ? "Admin account" : "Customer / Admin login"}
+            title={isAdmin ? "Signed in as Admin" : "Customer / Admin Login"}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition-all duration-150 ${
+              isAdmin
+                ? "border-[#183428] bg-[#183428] text-[#e3f26f]"
+                : "border-[#dedad0] bg-[#f4f2ec] text-[#183428] hover:bg-[#efece4]"
+            }`}
+          >
+            <UserRound size={15} aria-hidden />
+            <span className="hidden sm:inline">{isAdmin ? "Admin" : "Login"}</span>
+          </button>
         </div>
       </div>
 

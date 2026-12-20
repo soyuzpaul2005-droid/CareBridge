@@ -141,7 +141,7 @@ export function VisitForm({ patientId, hospitalId, hospitalName, date: today, on
   const [allergies, setAllergies] = useState<AllergyRow[]>([]);
   const [labs, setLabs] = useState<LabRow[]>([]);
   const [dictated, setDictated] = useState(false);
-  const [photo, setPhoto] = useState<{ name: string; uncertain: string[] } | null>(null);
+  const [photo, setPhoto] = useState<{ name: string; dataUrl?: string; uncertain: string[] } | null>(null);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   /** The doctor confirms the patient agreed to this visit being recorded (TEST DATA only). */
@@ -155,7 +155,7 @@ export function VisitForm({ patientId, hospitalId, hospitalName, date: today, on
       if (status.kind !== "busy") setStatus({ kind: "idle" });
     };
 
-  function addFromPhoto(x: PrescriptionExtraction, fileName: string) {
+  function addFromPhoto(x: PrescriptionExtraction, fileName: string, imageDataUrl?: string) {
     setDiagnoses((rows) => [...rows, ...x.diagnoses]);
     setMedicines((rows) => [...rows, ...x.medicines]);
     setAllergies((rows) => [
@@ -171,7 +171,7 @@ export function VisitForm({ patientId, hospitalId, hospitalName, date: today, on
     if (x.visitDate && x.visitDate <= today) setDate(x.visitDate);
     const where = matchHospital(x.hospitalOrClinic);
     if (where) setVisitHospitalId(where);
-    setPhoto({ name: fileName, uncertain: x.uncertain });
+    setPhoto({ name: fileName, dataUrl: imageDataUrl, uncertain: x.uncertain });
     setNotice("addedFromPhoto");
     setStatus({ kind: "idle" });
     setTab("text");
@@ -188,6 +188,7 @@ export function VisitForm({ patientId, hospitalId, hospitalName, date: today, on
       source: photo ? "photo" : dictated ? "voice" : "text",
       summary: notes,
       attachmentName: photo?.name,
+      attachmentDataUrl: photo?.dataUrl,
       diagnoses: diagnoses.filter((d) => d.name.trim()),
       medicines: meds.map((m) => ({ ...m, status: m.status === "stopped" ? "stopped" : "active" })),
       allergies: allergies

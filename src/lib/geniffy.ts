@@ -27,6 +27,7 @@ import {
 } from "./careRecord";
 import { clinicalNow, getDemoClock, moveDemoClock, resetDemoClock } from "./clock";
 import { CareBridgeError, type ErrorIssue } from "./errors";
+import { deleteVisitAttachmentsForPatient, listVisitAttachments, saveVisitAttachment } from "./attachmentsStore";
 import { getMemoryBackend, type MemoryBackend } from "./memory";
 import { findPatientProfile, listAllPatients, patientStorageKind } from "./patientsStore";
 import {
@@ -46,6 +47,7 @@ import {
   type VisitInput,
 } from "./schemas";
 import type {
+  AdminSpreadsheetRow,
   AmendVisitResult,
   Briefing,
   ClashAlert,
@@ -217,8 +219,8 @@ export function patientRegistryStorageKind(): PatientStorageKind {
 }
 
 /** Patients in the directory: basic profile and optional photo, no clinical data. */
-export async function listPatients(): Promise<PatientSummary[]> {
-  return listAllPatients();
+export async function listPatients(options?: { includeDemo?: boolean }): Promise<PatientSummary[]> {
+  return listAllPatients(options);
 }
 
 export async function getConsentStatus(patientId: string, hospitalId: HospitalId): Promise<ConsentStatus> {
@@ -281,8 +283,23 @@ export async function saveVisit(patientId: string, visit: VisitInput, access: Ac
   await requireConsent(backend, profile.id, hospitalId);
 
   return withLock(profile.id, async () => {
-    const { record, result } = applyVisit(await loadRecord(backend, profile), input, clinicalNow(), hospitalId);
+    const { attachmentDataUrl, ...visitForMemory } = input;
+    const { record, result } = applyVisit(
+      await loadRecord(backend, profile),
+      visitForMemory as typeof input,
+      clinicalNow(),
+      hospitalId,
+    );
     await storeRecord(backend, record);
+    if (attachmentDataUrl) {
+      await saveVisitAttachment({
+        patientId: profile.id,
+        visitId: result.visit.id,
+        attachmentName: result.visit.attachmentName,
+        imageDataUrl: attachmentDataUrl,
+        createdAt: new Date().toISOString(),
+      });
+    }
     return result;
   });
 }
@@ -404,9 +421,97 @@ export async function deletePatientHistory(patientId: string, access: AccessCont
 
   return withLock(profile.id, async () => {
     await backend.forgetSpace(spaceOf(profile.id));
+    await deleteVisitAttachmentsForPatient(profile.id);
     namedSpaces.delete(spaceOf(profile.id));
     return { deleted: true as const };
   });
+}
+
+/** Admin-only: compile all patients, visits, patient photos, and prescription images into spreadsheet rows. */
+export async function listAdminSpreadsheetRows(): Promise<AdminSpreadsheetRow[]> {
+  const [patients, attachments, backend] = await Promise.all([
+    listAllPatients({ includeDemo: true }),
+    listVisitAttachments(),
+    memory(),
+  ]);
+
+  const attMap = new Map<string, string>();
+  for (const att of attachments) {
+    attMap.set(`${att.patientId}:${att.visitId}`, att.imageDataUrl);
+  }
+
+  const rows: AdminSpreadsheetRow[] = [];
+  for (const p of patients) {
+    let record: PatientRecord;
+    try {
+      record = await loadRecord(backend, p);
+    } catch {
+      record = emptyRecord(p, clinicalNow());
+    }
+
+    if (record.visits.length === 0) {
+      rows.push({
+        rowKey: `${p.id}:none`,
+        patientId: p.id,
+        patientName: p.name,
+        patientPhoto: p.photoDataUrl,
+        age: p.age,
+        sex: p.sex,
+        bloodGroup: p.bloodGroup,
+        diagnoses: "",
+        medicines: "",
+        allergies: record.allergies.map((a) => `${a.substance} (${a.severity})`).join(", "),
+        labTests: "",
+        notes: "",
+        isDemo: Boolean(p.isDemo),
+      });
+      continue;
+    }
+
+    const sortedVisits = [...record.visits].sort((a, b) => (a.date < b.date ? 1 : -1));
+    for (const v of sortedVisits) {
+      const diagnoses = record.diagnoses
+        .filter((d) => d.visitId === v.id && !d.retiredBy)
+        .map((d) => d.name)
+        .join(", ");
+      const meds = record.medicines
+        .filter((m) => m.visitId === v.id)
+        .map((m) => `${m.name} ${m.dose}`.trim())
+        .join(", ");
+      const algs = record.allergies
+        .filter((a) => a.visitId === v.id)
+        .map((a) => `${a.substance}${a.reaction ? ` (${a.reaction})` : ""}`)
+        .join(", ");
+      const labs = record.labTests
+        .filter((l) => l.visitId === v.id)
+        .map((l) => `${l.name}${l.result ? `: ${l.result}` : ""}`)
+        .join(", ");
+
+      rows.push({
+        rowKey: `${p.id}:${v.id}`,
+        patientId: p.id,
+        patientName: p.name,
+        patientPhoto: p.photoDataUrl,
+        age: p.age,
+        sex: p.sex,
+        bloodGroup: p.bloodGroup,
+        visitId: v.id,
+        visitDate: v.date,
+        hospitalId: v.hospitalId,
+        doctor: v.doctor,
+        diagnoses,
+        medicines: meds,
+        allergies: algs,
+        labTests: labs,
+        notes: v.summary,
+        attachmentName: v.attachmentName,
+        prescriptionImage: attMap.get(`${p.id}:${v.id}`),
+        isDemo: Boolean(p.isDemo),
+      });
+    }
+  }
+
+  return rows;
 }
 
 /** Demo only: erase every demo patient and load the TEST DATA history again. */

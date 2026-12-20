@@ -363,3 +363,25 @@ export interface ConsentStatus {
   granted: boolean;
   expiresAt?: IsoDateTime;
 }
+
+export interface AdminSpreadsheetRow {
+  rowKey: string;
+  patientId: string;
+  patientName: string;
+  patientPhoto?: string;
+  age?: number;
+  sex?: string;
+  bloodGroup?: string;
+  visitId?: string;
+  visitDate?: string;
+  hospitalId?: HospitalId;
+  doctor?: string;
+  diagnoses: string;
+  medicines: string;
+  allergies: string;
+  labTests: string;
+  notes: string;
+  attachmentName?: string;
+  prescriptionImage?: string;
+  isDemo: boolean;
+}

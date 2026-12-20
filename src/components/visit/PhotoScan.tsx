@@ -41,10 +41,19 @@ function isEmpty(x: PrescriptionExtraction): boolean {
   return !x.diagnoses.length && !x.medicines.length && !x.allergies.length && !x.labTests.length && !x.notes;
 }
 
+async function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("Could not read image."));
+    reader.readAsDataURL(blob);
+  });
+}
+
 interface PhotoScanProps {
   patientId: string;
   hospitalId: HospitalId;
-  onAdd: (extraction: PrescriptionExtraction, fileName: string) => void;
+  onAdd: (extraction: PrescriptionExtraction, fileName: string, imageDataUrl?: string) => void;
   onError: (err: unknown) => void;
 }
 
@@ -54,6 +63,7 @@ export function PhotoScan({ patientId, hospitalId, onAdd, onError }: PhotoScanPr
   const ids = useId();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [storedDataUrl, setStoredDataUrl] = useState<string | undefined>(undefined);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ExtractionResult | null>(null);
@@ -70,6 +80,7 @@ export function PhotoScan({ patientId, hospitalId, onAdd, onError }: PhotoScanPr
     setResult(null);
     setSample(false);
     setProblem(null);
+    setStoredDataUrl(undefined);
     if (!next) return;
     if (!next.type.startsWith("image/")) return setProblem({ key: "photoBadType" });
     setFile(next);
@@ -94,7 +105,19 @@ export function PhotoScan({ patientId, hospitalId, onAdd, onError }: PhotoScanPr
       } catch {
         return setProblem({ key: "photoBadType" });
       }
-      setResult(await api.extractPrescription(patientId, hospitalId, image, file.name.replace(/\.\w+$/, "") + ".jpg"));
+      const extraction = await api.extractPrescription(
+        patientId,
+        hospitalId,
+        image,
+        file.name.replace(/\.\w+$/, "") + ".jpg",
+      );
+      try {
+        const thumbUrl = await blobToDataUrl(image);
+        if (thumbUrl.length <= 450_000) setStoredDataUrl(thumbUrl);
+      } catch {
+        // Non-fatal
+      }
+      setResult(extraction);
     } catch (err) {
       onError(err);
       setProblem({ cause: err });
@@ -242,7 +265,7 @@ export function PhotoScan({ patientId, hospitalId, onAdd, onError }: PhotoScanPr
           ) : (
             <button
               type="button"
-              onClick={() => onAdd(x, sample ? "sample-prescription.jpg" : (file?.name ?? "photo.jpg"))}
+              onClick={() => onAdd(x, sample ? "sample-prescription.jpg" : (file?.name ?? "photo.jpg"), storedDataUrl)}
               className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2.5 font-semibold text-white hover:bg-teal-800"
             >
               {t("addToForm")}

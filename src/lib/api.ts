@@ -5,6 +5,7 @@ import type { CareBridgeErrorCode, ErrorBody, ErrorIssue } from "./errors";
 import type { ExtractionResult } from "./extraction/schema";
 import type { AccessContext, Correction, CreatePatientInput, UpdatePatientInput, VisitAmendmentInput, VisitInput } from "./schemas";
 import type {
+  AdminSpreadsheetRow,
   AmendVisitResult,
   Briefing,
   ClashAlert,
@@ -59,7 +60,23 @@ const patient = (id: string) => `/patients/${encodeURIComponent(id)}`;
 const query = (hospitalId: HospitalId) => `?hospitalId=${encodeURIComponent(hospitalId)}`;
 
 export const api = {
-  listPatients: () => call<{ patients: PatientSummary[]; backend: MemoryBackendKind; storage: PatientStorageKind }>("/patients"),
+  listPatients: (options?: { includeDemo?: boolean }) =>
+    call<{ patients: PatientSummary[]; backend: MemoryBackendKind; storage: PatientStorageKind }>(
+      options?.includeDemo ? "/patients?includeDemo=1" : "/patients",
+    ),
+
+  adminStatus: () => call<{ role: "admin" | "customer"; authenticated: boolean }>("/auth/admin"),
+
+  adminLogin: (username: string, password: string) =>
+    call<{ role: "admin"; authenticated: true }>("/auth/admin", {
+      method: "POST",
+      body: { username, password },
+    }),
+
+  adminLogout: () =>
+    call<{ role: "customer"; authenticated: false }>("/auth/admin", { method: "DELETE" }),
+
+  adminRecords: () => call<{ rows: AdminSpreadsheetRow[] }>("/admin/records"),
 
   createPatient: (input: CreatePatientInput) =>
     call<{ patient: PatientSummary; storage: PatientStorageKind }>("/patients", { method: "POST", body: input }),

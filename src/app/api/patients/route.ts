@@ -5,10 +5,11 @@ import { createPatientRecord } from "@/lib/patientsStore";
 import { createPatientSchema } from "@/lib/schemas";
 
 /** GET /api/patients: the directory (basic profile + optional photo) and storage backends. */
-export async function GET() {
+export async function GET(request: NextRequest) {
   await connection(); // Read the environment and database at request time, not build time.
+  const includeDemo = new URL(request.url).searchParams.get("includeDemo") === "1";
   return respond(async () => ({
-    patients: await listPatients(),
+    patients: await listPatients({ includeDemo }),
     backend: memoryBackendKind(),
     storage: patientRegistryStorageKind(),
   }));

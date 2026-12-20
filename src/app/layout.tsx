@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { Instrument_Serif, Noto_Sans_Bengali, Plus_Jakarta_Sans } from "next/font/google";
+import { AccountDialog } from "@/components/AccountDialog";
+import { AuthProvider } from "@/components/AuthProvider";
 import { DemoControlProvider } from "@/components/DemoControl";
 import { Header } from "@/components/Header";
 import { SiteFooter } from "@/components/home/SiteFooter";
 import { LanguageProvider } from "@/components/LanguageProvider";
+import { SmoothScroll } from "@/components/SmoothScroll";
 import "./globals.css";
 import "./everwell.css";
 
@@ -39,11 +42,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${jakarta.variable} ${instrument.variable} ${notoBengali.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <LanguageProvider>
-          <DemoControlProvider>
-            <Header />
-            {children}
-            <SiteFooter />
-          </DemoControlProvider>
+          <AuthProvider>
+            <DemoControlProvider>
+              <SmoothScroll />
+              <Header />
+              {children}
+              <SiteFooter />
+              <AccountDialog />
+            </DemoControlProvider>
+          </AuthProvider>
         </LanguageProvider>
       </body>
     </html>

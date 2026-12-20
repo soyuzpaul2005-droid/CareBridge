@@ -112,6 +112,10 @@ export const visitInputSchema = z
     summary: z.string().trim().max(5000).default(""),
     source: z.enum(["text", "voice", "photo"]).default("text"),
     attachmentName: optionalText(255),
+    attachmentDataUrl: z
+      .union([photoDataUrlSchema, z.literal(""), z.null()])
+      .optional()
+      .transform((v) => (v ? v : undefined)),
     diagnoses: z.array(diagnosisInputSchema).max(20).default([]),
     medicines: z.array(medicineInputSchema).max(30).default([]),
     allergies: z.array(allergyInputSchema).max(20).default([]),

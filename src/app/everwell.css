@@ -1067,6 +1067,14 @@
 }
 
 /* Section 01: Hospital Switcher & Memory Cards */
+.button,
+.mini-action-btn,
+.specialty-card,
+.shortcut-item {
+  will-change: transform;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease, box-shadow 220ms ease;
+}
+
 .hospital-switcher-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1074,8 +1082,8 @@
   justify-content: space-between;
   gap: 14px;
   margin-bottom: 24px;
-  padding: 14px 18px;
-  border-radius: 20px;
+  padding: 16px 20px;
+  border-radius: 24px;
   background: #f4f2ec;
   border: 1px solid #e6e3da;
 }

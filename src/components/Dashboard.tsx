@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Database, LockKeyhole, Plus, RotateCcw, UserPlus, UserRound } from "lucide-react";
 import { AddPatientDialog } from "./AddPatientDialog";
+import { AdminSheet } from "./AdminSheet";
+import { useAuth } from "./AuthProvider";
 import { BriefingCard } from "./BriefingCard";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ConsentCard, DeleteHistoryDialog, SessionToolbar } from "./ConsentGate";
@@ -52,9 +54,10 @@ interface Notice {
 
 export function Dashboard({ patients: initialPatients }: { patients: PatientSummary[] }) {
   const { lang, t } = useI18n();
+  const { isAdmin } = useAuth();
   const [patients, setPatients] = useState<PatientSummary[]>(initialPatients);
   const [hospitalId, setHospitalId] = useState<HospitalId>("sskm");
-  const [patientId, setPatientId] = useState(initialPatients[0]?.id ?? "");
+  const [patientId, setPatientId] = useState("");
   const [session, setSession] = useState<Session | null>(null);
   const [busy, setBusy] = useState(false);
   const [passportLoading, setPassportLoading] = useState(false);
@@ -67,6 +70,7 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [addingPatient, setAddingPatient] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [adminRefresh, setAdminRefresh] = useState(0);
   /** Whose memory space was just erased, so the restore banner can offer it back. */
   const [deletedPatientId, setDeletedPatientId] = useState<string | null>(null);
   const [scrollToBriefing, setScrollToBriefing] = useState(0);
@@ -78,18 +82,7 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
       (r) => {
         setBackend(r.backend);
         setStorage(r.storage);
-        if (r.patients.length > 0) {
-          setPatients(r.patients);
-          // Default to the newest real patient saved in MongoDB when present,
-          // rather than staying on the scripted demo patient.
-          const firstReal = r.patients.find((p) => !p.isDemo);
-          setPatientId((current) => {
-            if (firstReal && (!current || r.patients.find((p) => p.id === current)?.isDemo)) {
-              return firstReal.id;
-            }
-            return r.patients.some((p) => p.id === current) ? current : r.patients[0].id;
-          });
-        }
+        setPatients(r.patients);
       },
       (err: unknown) => {
         setBackend(null);
@@ -253,6 +246,8 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
       setConfirmingReset(false);
       setDeletedPatientId(null);
       const r = await api.loadHackathonDemo();
+      const listRes = await api.listPatients({ includeDemo: true });
+      setPatients(listRes.patients);
       setBackend(r.backend);
       setClock(r.clock);
       setHospitalId(demoHospital);
@@ -264,6 +259,7 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
       ]);
       setSession({ key: demoKey, reason: { text: visitReason, proposed }, briefing, passport });
       setNotice({ key: "demoLoaded" });
+      setAdminRefresh((n) => n + 1);
       setScrollToBriefing((n) => n + 1);
     });
   });
@@ -304,6 +300,7 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
     setSession(null);
     setDeletedPatientId(null);
     setProblem(null);
+    setAdminRefresh((n) => n + 1);
     setNotice({ key: "patientAdded" });
   }
 
@@ -384,13 +381,14 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
                 <UserRound className="size-4" aria-hidden />
                 {t("patient")}
               </span>
-              <PatientAvatar name={patientName} photoDataUrl={patientPhoto} size="sm" />
+              <PatientAvatar name={patientName || "?"} photoDataUrl={patientPhoto} size="sm" />
               <select
                 aria-label={t("patient")}
                 value={patientId}
-                onChange={(e) => switchTo({ patientId: e.target.value })}
-                className="min-h-10 min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-900 sm:flex-none focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                onChange={(e) => setPatientId(e.target.value)}
+                className="min-h-10 min-w-0 flex-1 rounded-full border border-[#dedad0] bg-[#faf8f3] px-4 py-2 font-semibold text-[#183428] sm:flex-none focus:border-[#183428] focus:outline-none"
               >
+                <option value="">None (select a patient)</option>
                 {patients.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({p.id})
@@ -444,16 +442,18 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
                   )}
                 </p>
               )}
-              <button
-                type="button"
-                onClick={() => setConfirmingReset(true)}
-                aria-haspopup="dialog"
-                disabled={busy}
-                className="mini-action-btn min-h-10"
-              >
-                <RotateCcw className="size-4" aria-hidden />
-                {t("resetDemo")}
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingReset(true)}
+                  aria-haspopup="dialog"
+                  disabled={busy}
+                  className="mini-action-btn min-h-10"
+                >
+                  <RotateCcw className="size-4" aria-hidden />
+                  {t("resetDemo")}
+                </button>
+              )}
             </div>
           </div>
 
@@ -478,7 +478,12 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
             </div>
           )}
 
-          {active ? (
+          {!patientId ? (
+            <div className="rounded-[24px] border border-[#e6e3da] bg-[#f4f2ec] px-5 py-6 text-center text-sm text-[#4f6459]">
+              No patient selected. Choose a patient from the dropdown above or click{" "}
+              <strong className="text-[#183428]">Add patient</strong> to create a new record.
+            </div>
+          ) : active ? (
             <SessionToolbar
               patientName={patientName}
               patientPhoto={patientPhoto}
@@ -509,6 +514,8 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
             onPauseSharing={endSession}
             onRequestDelete={() => setConfirmingDelete(true)}
           />
+
+          {isAdmin && <AdminSheet refreshTrigger={adminRefresh} />}
         </div>
       </section>
 
@@ -606,6 +613,7 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
               onError={consentLost}
               onSaved={() => {
                 setNotice(null);
+                setAdminRefresh((n) => n + 1);
                 void refreshAfterChange();
               }}
             />
