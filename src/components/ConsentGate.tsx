@@ -95,7 +95,7 @@ export function ConsentCard({
         type="button"
         disabled={!agreed || loading}
         onClick={onGrant}
-        className="mt-5 inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#183428] px-4 py-3 font-semibold text-[#faf8f3] transition-colors hover:bg-[#214536] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#183428] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
+        className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-teal-700 px-4 py-3 font-semibold text-white transition-colors hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
       >
         {loading ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <ShieldCheck className="size-5" aria-hidden />}
         {loading ? t("loading") : t("openRecord")}
