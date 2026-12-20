@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, FlaskConical, LoaderCircle, Plus, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, LoaderCircle, Plus, ShieldCheck } from "lucide-react";
 import { LANGUAGES } from "@/lib/i18n";
 import { useDemoControl } from "./DemoControl";
 import { useI18n } from "./LanguageProvider";
@@ -61,7 +61,7 @@ export function Header() {
             ))}
           </div>
 
-          <span className="demo-badge">{t("demoBadge")}</span>
+          <span className="demo-badge">{t("consentTitle")}</span>
 
           {demo.available && (
             <button
@@ -86,14 +86,11 @@ export function Header() {
 
       <p
         role="note"
-        title={t("testDataNote")}
-        className="border-y border-amber-300 bg-amber-100 px-3 py-1 text-center text-xs font-bold text-amber-950 sm:text-sm"
+        className="border-y border-[#e6e3da] bg-[#f4f2ec] px-3 py-1 text-center text-xs font-medium text-[#364f42]"
       >
         <span className="inline-flex flex-wrap items-center justify-center gap-x-1.5">
-          <FlaskConical className="size-4 shrink-0 text-amber-700" aria-hidden />
-          <span>{t("testDataBanner")}</span>
-          <ShieldCheck className="size-4 shrink-0 text-amber-700" aria-hidden />
-          <span className="hidden font-medium text-amber-900 md:inline">· {t("testDataNote")}</span>
+          <ShieldCheck className="size-3.5 shrink-0 text-[#183428]" aria-hidden />
+          <span>{t("tagline")}</span>
         </span>
       </p>
     </header>

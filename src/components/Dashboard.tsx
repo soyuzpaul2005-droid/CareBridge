@@ -80,9 +80,15 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
         setStorage(r.storage);
         if (r.patients.length > 0) {
           setPatients(r.patients);
-          setPatientId((current) =>
-            r.patients.some((p) => p.id === current) ? current : r.patients[0].id,
-          );
+          // Default to the newest real patient saved in MongoDB when present,
+          // rather than staying on the scripted demo patient.
+          const firstReal = r.patients.find((p) => !p.isDemo);
+          setPatientId((current) => {
+            if (firstReal && (!current || r.patients.find((p) => p.id === current)?.isDemo)) {
+              return firstReal.id;
+            }
+            return r.patients.some((p) => p.id === current) ? current : r.patients[0].id;
+          });
         }
       },
       (err: unknown) => {

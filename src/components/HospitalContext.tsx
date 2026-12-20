@@ -65,7 +65,7 @@ export function HospitalContext({ hospitalId, onHospitalChange, clock, onMoveClo
   return (
     <section
       aria-labelledby="hospital-context"
-      className="grid gap-4 rounded-3xl border border-slate-200 bg-slate-100 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_17rem]"
+      className="grid gap-4 rounded-[24px] border border-[#e6e3da] bg-[#f4f2ec] p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_17rem]"
     >
       <fieldset>
         <legend id="hospital-context" className="mb-3 flex flex-wrap items-center gap-2">
@@ -84,25 +84,25 @@ export function HospitalContext({ hospitalId, onHospitalChange, clock, onMoveClo
                 type="button"
                 aria-pressed={active}
                 onClick={() => onHospitalChange(h.id)}
-                className={`flex min-w-0 items-center gap-2 rounded-2xl border-2 px-2.5 py-3 text-left sm:gap-3 sm:px-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+                className={`flex min-w-0 cursor-pointer items-center gap-2 rounded-[20px] border px-3 py-3 text-left sm:gap-3 sm:px-3.5 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#183428] ${
                   active
-                    ? "border-teal-700 bg-teal-700 text-white shadow-md"
-                    : "border-slate-200 bg-white text-slate-800 hover:border-teal-600 hover:bg-teal-50/50"
+                    ? "border-[#183428] bg-[#183428] text-[#faf8f3] shadow-sm"
+                    : "border-[#e6e3da] bg-[#faf8f3] text-[#183428] hover:-translate-y-0.5 hover:border-[#d2cdc0] hover:bg-[#efece4]"
                 }`}
               >
-                <Building2 className={`size-5 shrink-0 sm:size-6 ${active ? "text-teal-100" : "text-teal-700"}`} aria-hidden />
+                <Building2 className={`size-5 shrink-0 sm:size-6 ${active ? "text-[#e3f26f]" : "text-[#183428]"}`} aria-hidden />
                 <span className="min-w-0 leading-tight break-words">
-                  <span className="block font-bold">
+                  <span className="block font-semibold">
                     {localize(h.name, lang)}
                     {active && (
-                      <span className="ml-1.5 inline-block rounded bg-white px-1.5 py-px align-middle text-xs font-bold uppercase tracking-wide text-teal-800">
+                      <span className="ml-1.5 inline-block rounded-full bg-[#e3f26f] px-2 py-px align-middle text-[10px] font-bold uppercase tracking-wide text-[#183428]">
                         <span className="sr-only">(</span>
                         {t("today")}
                         <span className="sr-only">)</span>
                       </span>
                     )}
                   </span>
-                  <span className={`block text-xs ${active ? "text-teal-100" : "text-slate-500"}`}>
+                  <span className={`block text-xs ${active ? "text-[#faf8f3]/75" : "text-[#5b6d63]"}`}>
                     {localize(h.area, lang)}
                   </span>
                 </span>
@@ -113,7 +113,7 @@ export function HospitalContext({ hospitalId, onHospitalChange, clock, onMoveClo
       </fieldset>
 
       {/* Clinical date */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-3">
+      <div className="rounded-[20px] border border-[#e6e3da] bg-[#faf8f3] p-3.5">
         <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
           <CalendarDays className="size-4" aria-hidden />
           {t("clinicalDate")}
