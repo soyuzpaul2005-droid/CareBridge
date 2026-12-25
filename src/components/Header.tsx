@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ArrowUpRight, LoaderCircle, Plus, ShieldCheck, UserRound } from "lucide-react";
 import { LANGUAGES } from "@/lib/i18n";
 import { useAuth } from "./AuthProvider";
@@ -7,11 +8,11 @@ import { useDemoControl } from "./DemoControl";
 import { useI18n } from "./LanguageProvider";
 
 const NAV = [
-  { href: "#overview", key: "navOverview" },
-  { href: "#patient-memory", key: "navPatientMemory" },
-  { href: "#doctor-briefing", key: "navDoctorBriefing" },
-  { href: "#visit-timeline", key: "navVisitTimeline" },
-  { href: "#add-visit", key: "navAddVisit" },
+  { href: "/#overview", key: "navOverview" },
+  { href: "/#patient-memory", key: "navPatientMemory" },
+  { href: "/#doctor-briefing", key: "navDoctorBriefing" },
+  { href: "/#visit-timeline", key: "navVisitTimeline" },
+  { href: "/#add-visit", key: "navAddVisit" },
 ] as const;
 
 /**
@@ -39,10 +40,16 @@ export function Header() {
 
         <nav className="site-nav" aria-label={t("navPrimary")}>
           {NAV.map(({ href, key }) => (
-            <a key={href} href={href}>
+            <Link key={href} href={href}>
               {t(key)}
-            </a>
+            </Link>
           ))}
+          <Link
+            href="/digilocker"
+            className="rounded-full bg-[#e3f26f] px-3 py-1 font-semibold text-[#183428] transition-colors hover:bg-[#daf058]"
+          >
+            DigiLocker
+          </Link>
         </nav>
 
         <div className="header-controls">

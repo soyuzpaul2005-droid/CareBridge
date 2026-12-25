@@ -1,0 +1,502 @@
+import { createSeedFamilyVault } from "@/data/digilockerSeed";
+import type {
+  AuditLogEntry,
+  ConsentArtifact,
+  DiagnosisEntry,
+  DigiLockerPatientProfile,
+  DocumentRecord,
+  FamilyVault,
+  LabVitalEntry,
+  MedicationEntry,
+  ShareTtlOption,
+  VerifiedAllergy,
+} from "./types";
+
+const STORAGE_KEY = "carebridge_digilocker_vault_v1";
+const VAULT_ID_KEY = "carebridge_digilocker_vault_id";
+
+export function loadVault(): FamilyVault {
+  if (typeof window === "undefined") {
+    return createSeedFamilyVault();
+  }
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const seed = createSeedFamilyVault();
+      const savedId = window.localStorage.getItem(VAULT_ID_KEY);
+      if (savedId) seed.vaultId = savedId;
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+      window.localStorage.setItem(VAULT_ID_KEY, seed.vaultId);
+      return seed;
+    }
+    const parsed = JSON.parse(raw) as FamilyVault;
+    if (!parsed?.profiles?.length) throw new Error("invalid vault");
+    return parsed;
+  } catch {
+    const seed = createSeedFamilyVault();
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+      window.localStorage.setItem(VAULT_ID_KEY, seed.vaultId);
+    } catch {
+      // Ignore storage quota errors
+    }
+    return seed;
+  }
+}
+
+export function saveVault(vault: FamilyVault): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(vault));
+    window.localStorage.setItem(VAULT_ID_KEY, vault.vaultId);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function resetVault(keepVaultId?: string): FamilyVault {
+  const seed = createSeedFamilyVault();
+  if (keepVaultId && /^[a-zA-Z0-9_-]{3,80}$/.test(keepVaultId)) {
+    seed.vaultId = keepVaultId;
+  }
+  saveVault(seed);
+  return seed;
+}
+
+export async function fetchRemoteVault(vaultId: string): Promise<{
+  vault: FamilyVault | null;
+  persisted: "mongo" | "local";
+}> {
+  try {
+    const res = await fetch(
+      `/api/digilocker/vault?vaultId=${encodeURIComponent(vaultId)}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return { vault: null, persisted: "local" };
+    const data = (await res.json()) as {
+      vault?: FamilyVault | null;
+      persisted?: "mongo" | "local";
+    };
+    return {
+      vault: data.vault ?? null,
+      persisted: data.persisted === "mongo" ? "mongo" : "local",
+    };
+  } catch {
+    return { vault: null, persisted: "local" };
+  }
+}
+
+export async function syncVaultToRemote(vault: FamilyVault): Promise<"mongo" | "local"> {
+  try {
+    const res = await fetch("/api/digilocker/vault", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ vault }),
+    });
+    if (!res.ok) return "local";
+    const data = (await res.json()) as { ok?: boolean; persisted?: "mongo" | "local" };
+    return data.ok && data.persisted === "mongo" ? "mongo" : "local";
+  } catch {
+    return "local";
+  }
+}
+
+export async function fetchRemoteBrief(token: string): Promise<{
+  status: "ok" | "expired" | "denied" | "not_found" | "unavailable";
+  profile?: DigiLockerPatientProfile;
+  shareExpiresAt?: string;
+}> {
+  try {
+    const res = await fetch(`/api/digilocker/brief/${encodeURIComponent(token)}`, {
+      cache: "no-store",
+    });
+    if (res.status === 410) return { status: "expired" };
+    if (res.status === 403) return { status: "denied" };
+    if (res.status === 404) return { status: "not_found" };
+    if (!res.ok) return { status: "unavailable" };
+    const data = (await res.json()) as {
+      status: "ok" | "expired" | "denied" | "not_found" | "unavailable";
+      profile?: DigiLockerPatientProfile;
+      shareExpiresAt?: string;
+    };
+    return data;
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export function generateNewVaultId(): string {
+  const part = Math.random().toString(36).slice(2, 8).toUpperCase();
+  return `CB-FAMILY-${part}`;
+}
+
+export function appendAudit(
+  vault: FamilyVault,
+  entry: Omit<AuditLogEntry, "id" | "when">,
+): FamilyVault {
+  const next: AuditLogEntry = {
+    ...entry,
+    id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    when: new Date().toISOString(),
+  };
+  return {
+    ...vault,
+    auditLogs: [next, ...vault.auditLogs].slice(0, 200),
+  };
+}
+
+export function createShareToken(ttl: ShareTtlOption): {
+  token: string;
+  expiresAt: string;
+} {
+  const ms = ttl === "15m" ? 15 * 60 * 1000 : 24 * 60 * 60 * 1000;
+  const suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
+  return {
+    token: `CB-${ttl.toUpperCase()}-${suffix}`,
+    expiresAt: new Date(Date.now() + ms).toISOString(),
+  };
+}
+
+export function updateProfileConsent(
+  vault: FamilyVault,
+  patientId: string,
+  patch: Partial<ConsentArtifact>,
+  who: string,
+  detail: string,
+): FamilyVault {
+  const updated: FamilyVault = {
+    ...vault,
+    profiles: vault.profiles.map((p) =>
+      p.id === patientId
+        ? {
+            ...p,
+            consent: {
+              ...p.consent,
+              ...patch,
+              updatedAt: new Date().toISOString(),
+            },
+          }
+        : p,
+    ),
+  };
+  return appendAudit(updated, {
+    patientId,
+    who,
+    action: "consent_updated",
+    detail,
+    consentTokenId: patch.shareToken,
+  });
+}
+
+export function addProfileToVault(
+  vault: FamilyVault,
+  input: {
+    name: string;
+    nameBn?: string;
+    age: number;
+    sex: "M" | "F" | "Other";
+    bloodGroup: string;
+    city: string;
+    relationship: DigiLockerPatientProfile["relationship"];
+    abhaAddress?: string;
+    caregiverPhone?: string;
+    primaryHospitals: string[];
+  },
+): { vault: FamilyVault; newProfile: DigiLockerPatientProfile } {
+  const now = new Date().toISOString();
+  const id = `pat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const share = createShareToken("24h");
+  const newProfile: DigiLockerPatientProfile = {
+    id,
+    name: input.name.trim(),
+    nameBn: input.nameBn?.trim() || undefined,
+    age: input.age,
+    sex: input.sex,
+    bloodGroup: input.bloodGroup.trim() || "Unknown",
+    city: input.city.trim() || "Kolkata",
+    relationship: input.relationship,
+    abhaAddress: input.abhaAddress?.trim() || undefined,
+    caregiverPhone: input.caregiverPhone?.trim() || undefined,
+    primaryHospitals: input.primaryHospitals.length
+      ? input.primaryHospitals
+      : ["SSKM Hospital"],
+    healthStatus: {
+      activeDiagnoses: [],
+      activeMedications: [],
+      supersededMedications: [],
+      verifiedAllergies: [],
+      keyVitalsAndLabs: [],
+      lastReconciledAt: now.slice(0, 10),
+    },
+    documents: [],
+    consent: {
+      patientId: id,
+      coreStorage: true,
+      doctorSharing: true,
+      anonymizedAIImprovement: false,
+      shareToken: share.token,
+      shareTtl: "24h",
+      shareExpiresAt: share.expiresAt,
+      updatedAt: now,
+    },
+  };
+
+  const nextVault = appendAudit(
+    {
+      ...vault,
+      profiles: [...vault.profiles, newProfile],
+    },
+    {
+      patientId: id,
+      who: vault.caregiverName,
+      action: "consent_updated",
+      detail: `Created real patient profile for ${newProfile.name} (${newProfile.relationship})`,
+      consentTokenId: share.token,
+    },
+  );
+  return { vault: nextVault, newProfile };
+}
+
+export function removeProfileFromVault(
+  vault: FamilyVault,
+  patientId: string,
+): FamilyVault {
+  return {
+    ...vault,
+    profiles: vault.profiles.filter((p) => p.id !== patientId),
+    auditLogs: vault.auditLogs.filter((l) => l.patientId !== patientId),
+  };
+}
+
+export function stopMedicationInProfile(
+  profile: DigiLockerPatientProfile,
+  medicationId: string,
+  reason = "Stopped by patient / caregiver",
+): DigiLockerPatientProfile {
+  const today = new Date().toISOString().slice(0, 10);
+  const target = profile.healthStatus.activeMedications.find(
+    (m) => m.id === medicationId,
+  );
+  if (!target) return profile;
+  const stopped: MedicationEntry = {
+    ...target,
+    status: "stopped",
+    supersededDate: today,
+    supersededNote: reason,
+  };
+  return {
+    ...profile,
+    healthStatus: {
+      ...profile.healthStatus,
+      activeMedications: profile.healthStatus.activeMedications.filter(
+        (m) => m.id !== medicationId,
+      ),
+      supersededMedications: [stopped, ...profile.healthStatus.supersededMedications],
+      lastReconciledAt: today,
+    },
+  };
+}
+
+export function addDiagnosisToProfile(
+  profile: DigiLockerPatientProfile,
+  dx: Omit<DiagnosisEntry, "id">,
+): DigiLockerPatientProfile {
+  const entry: DiagnosisEntry = {
+    ...dx,
+    id: `dx-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+  };
+  return {
+    ...profile,
+    healthStatus: {
+      ...profile.healthStatus,
+      activeDiagnoses: [entry, ...profile.healthStatus.activeDiagnoses],
+      lastReconciledAt: new Date().toISOString().slice(0, 10),
+    },
+  };
+}
+
+export function addMedicationToProfile(
+  profile: DigiLockerPatientProfile,
+  med: Omit<MedicationEntry, "id" | "status" | "sourcePrescriptionId">,
+): DigiLockerPatientProfile {
+  const today = new Date().toISOString().slice(0, 10);
+  const newId = `med-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const nextActive = [...profile.healthStatus.activeMedications];
+  const nextSuperseded = [...profile.healthStatus.supersededMedications];
+
+  const matchIdx = nextActive.findIndex(
+    (m) => m.genericName.toLowerCase() === med.genericName.toLowerCase(),
+  );
+  if (matchIdx >= 0) {
+    const old = nextActive[matchIdx];
+    nextActive.splice(matchIdx, 1);
+    nextSuperseded.unshift({
+      ...old,
+      status: "superseded",
+      replacedByMedicationId: newId,
+      supersededDate: med.startDate || today,
+      supersededNote: `Replaced by ${med.brandName} (${med.genericName} ${med.dose}) on ${med.startDate || today}`,
+    });
+  }
+
+  nextActive.unshift({
+    ...med,
+    id: newId,
+    sourcePrescriptionId: "manual-entry",
+    status: "active",
+  });
+
+  return {
+    ...profile,
+    healthStatus: {
+      ...profile.healthStatus,
+      activeMedications: nextActive,
+      supersededMedications: nextSuperseded,
+      lastReconciledAt: today,
+    },
+  };
+}
+
+export function addAllergyToProfile(
+  profile: DigiLockerPatientProfile,
+  allergy: Omit<VerifiedAllergy, "id">,
+): DigiLockerPatientProfile {
+  const entry: VerifiedAllergy = {
+    ...allergy,
+    id: `alg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+  };
+  return {
+    ...profile,
+    healthStatus: {
+      ...profile.healthStatus,
+      verifiedAllergies: [entry, ...profile.healthStatus.verifiedAllergies],
+      lastReconciledAt: new Date().toISOString().slice(0, 10),
+    },
+  };
+}
+
+export function addLabToProfile(
+  profile: DigiLockerPatientProfile,
+  lab: Omit<LabVitalEntry, "id">,
+): DigiLockerPatientProfile {
+  const entry: LabVitalEntry = {
+    ...lab,
+    id: `lab-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+  };
+  return {
+    ...profile,
+    healthStatus: {
+      ...profile.healthStatus,
+      keyVitalsAndLabs: [entry, ...profile.healthStatus.keyVitalsAndLabs],
+      lastReconciledAt: new Date().toISOString().slice(0, 10),
+    },
+  };
+}
+
+/**
+ * Reconcile a newly extracted DocumentRecord into the patient's LivingHealthStatus:
+ * - Superseded meds sharing the same genericName are moved into supersededMedications
+ *   with replacedByMedicationId & supersededDate.
+ * - New diagnoses, labs, and allergies are merged cleanly.
+ */
+export function reconcileDocumentIntoProfile(
+  profile: DigiLockerPatientProfile,
+  doc: DocumentRecord,
+): DigiLockerPatientProfile {
+  const hs = profile.healthStatus;
+  const nextActiveMeds = [...hs.activeMedications];
+  const nextSuperseded = [...hs.supersededMedications];
+  const payload = doc.extractedPayload;
+
+  for (const newMed of payload.medications) {
+    const newId = `med-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const matchIdx = nextActiveMeds.findIndex(
+      (m) => m.genericName.toLowerCase() === newMed.genericName.toLowerCase(),
+    );
+    if (matchIdx >= 0) {
+      const old = nextActiveMeds[matchIdx];
+      nextActiveMeds.splice(matchIdx, 1);
+      nextSuperseded.unshift({
+        ...old,
+        status: "superseded",
+        replacedByMedicationId: newId,
+        supersededDate: payload.date,
+        supersededNote: `Replaced by ${newMed.brandName} (${newMed.genericName} ${newMed.dose}) on ${payload.date}`,
+      });
+    }
+    nextActiveMeds.unshift({
+      id: newId,
+      genericName: newMed.genericName,
+      brandName: newMed.brandName,
+      therapeuticClass: newMed.therapeuticClass,
+      dose: newMed.dose,
+      frequency: newMed.frequency,
+      timing: newMed.timing,
+      startDate: payload.date,
+      sourcePrescriptionId: doc.id,
+      prescribedBy: payload.doctor,
+      facility: payload.facility,
+      status: "active",
+    });
+  }
+
+  const nextDiagnoses = [...hs.activeDiagnoses];
+  for (const dx of payload.diagnoses) {
+    const exists = nextDiagnoses.some(
+      (d) => d.condition.toLowerCase() === dx.condition.toLowerCase(),
+    );
+    if (!exists) {
+      nextDiagnoses.unshift({
+        id: `dx-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        condition: dx.condition,
+        onsetYear: dx.onsetYear ?? new Date().getFullYear(),
+        status: "active",
+        recordedAt: payload.facility,
+      });
+    }
+  }
+
+  const nextLabs = [
+    ...payload.labs.map((l) => ({
+      id: `lab-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      name: l.name,
+      value: l.value,
+      numericValue: l.numericValue,
+      unit: l.unit,
+      date: payload.date,
+      labSource: payload.facility,
+      referenceFlag: l.referenceFlag,
+    })),
+    ...hs.keyVitalsAndLabs,
+  ];
+
+  const nextAllergies = [...hs.verifiedAllergies];
+  for (const alg of payload.allergies) {
+    const exists = nextAllergies.some(
+      (a) => a.substance.toLowerCase() === alg.substance.toLowerCase(),
+    );
+    if (!exists) {
+      nextAllergies.unshift({
+        id: `alg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        substance: alg.substance,
+        reaction: alg.reaction,
+        severity: alg.severity,
+        verifiedDate: payload.date,
+        sourceFacility: payload.facility,
+      });
+    }
+  }
+
+  return {
+    ...profile,
+    documents: [{ ...doc, reconciled: true }, ...profile.documents],
+    healthStatus: {
+      activeDiagnoses: nextDiagnoses,
+      activeMedications: nextActiveMeds,
+      supersededMedications: nextSuperseded,
+      verifiedAllergies: nextAllergies,
+      keyVitalsAndLabs: nextLabs,
+      lastReconciledAt: payload.date,
+    },
+  };
+}

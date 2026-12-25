@@ -29,11 +29,13 @@ export function SmoothScroll() {
     rafId = window.requestAnimationFrame(raf);
 
     const onAnchorClick = (e: MouseEvent) => {
-      const target = (e.target as HTMLElement | null)?.closest("a[href^='#']");
+      const target = (e.target as HTMLElement | null)?.closest("a[href^='#'], a[href^='/#']");
       if (!target) return;
-      const href = target.getAttribute("href");
-      if (!href || href === "#") return;
-      const el = document.querySelector(href);
+      const rawHref = target.getAttribute("href");
+      if (!rawHref || rawHref === "#" || rawHref === "/#") return;
+      if (rawHref.startsWith("/#") && window.location.pathname !== "/") return;
+      const hash = rawHref.startsWith("/#") ? rawHref.slice(1) : rawHref;
+      const el = document.querySelector(hash);
       if (!el) return;
       e.preventDefault();
       lenis.scrollTo(el as HTMLElement, { offset: -72 });
