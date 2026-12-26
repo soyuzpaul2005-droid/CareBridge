@@ -1,8 +1,8 @@
 import "server-only";
 
 // WhatsApp through Twilio, for testing without a Meta business portfolio.
-// Text is answered in the webhook's own response (TwiML). Photos take longer
-// to read, so their answers go through Twilio's API.
+// Answers go through Twilio's API. The webhook's own response (TwiML) is only
+// the fallback: Twilio's trial numbers accept it but never deliver it.
 // https://www.twilio.com/docs/whatsapp/sandbox
 
 import { EXTRACTION_IMAGE_TYPES, EXTRACTION_MAX_BYTES } from "@/lib/extraction/schema";
@@ -86,20 +86,35 @@ function authorization(): string {
   return `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}`;
 }
 
-export async function sendTwilioText(to: WhatsAppSender, text: string): Promise<void> {
+/** Returns the ids of the messages, for checking whether they were delivered. */
+export async function sendTwilioText(to: WhatsAppSender, text: string): Promise<string[]> {
   const { accountSid, number } = twilioSettings();
   if (!number) throw new Error("TWILIO_WHATSAPP_NUMBER is not set");
+  const ids: string[] = [];
   for (const part of inParts(text)) {
     const res = await fetch(`${API}/2010-04-01/Accounts/${accountSid}/Messages.json`, {
       method: "POST",
       headers: { Authorization: authorization() },
       body: new URLSearchParams({ From: `whatsapp:+${number}`, To: `whatsapp:+${to.phone}`, Body: part }),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(8_000), // Twilio itself waits 15 seconds for the webhook.
     });
-    if (!res.ok) {
-      const { code } = ((await res.json().catch(() => null)) ?? {}) as { code?: number };
-      throw new Error(`Twilio answered HTTP ${res.status}, error ${code ?? "unknown"}`);
-    }
+    const { code, sid } = ((await res.json().catch(() => null)) ?? {}) as { code?: number; sid?: string };
+    if (!res.ok) throw new Error(`Twilio answered HTTP ${res.status}, error ${code ?? "unknown"}`);
+    if (sid) ids.push(sid);
+  }
+  return ids;
+}
+
+/** Twilio can accept a message and fail to deliver it later. This logs which, without the number or the text. */
+export async function logDelivery(ids: string[]): Promise<void> {
+  await new Promise((done) => setTimeout(done, 5_000));
+  for (const id of ids) {
+    const res = await fetch(`${API}/2010-04-01/Accounts/${twilioSettings().accountSid}/Messages/${id}.json`, {
+      headers: { Authorization: authorization() },
+      signal: AbortSignal.timeout(8_000),
+    });
+    const sent = ((await res.json().catch(() => null)) ?? {}) as { status?: string; error_code?: number | null };
+    console.info(`[twilio] reply is ${sent.status ?? `unknown (HTTP ${res.status})`}, error ${sent.error_code ?? "none"}`);
   }
 }
 

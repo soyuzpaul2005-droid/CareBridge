@@ -5,13 +5,26 @@ import { logFailure, siteUrl } from "@/lib/whatsapp/http";
 import { REPLY } from "@/lib/whatsapp/replies";
 import { isSignedByTwilio } from "@/lib/whatsapp/security";
 import { store } from "@/lib/whatsapp/store";
-import { downloadTwilioPhoto, sendTwilioText, twilioMessage, twilioSettings, twiml } from "@/lib/whatsapp/twilio";
+import type { WhatsAppSender } from "@/lib/whatsapp/vault";
+import { downloadTwilioPhoto, logDelivery, sendTwilioText, twilioMessage, twilioSettings, twiml } from "@/lib/whatsapp/twilio";
 
 /** Reading a photo can take most of a minute. */
 export const maxDuration = 60;
 
 const answered = store("whatsapp_seen_messages");
 const REPEAT_MS = 24 * 60 * 60 * 1000;
+
+/** Sends the answer through Twilio's API, or in the webhook's own response when the API refuses it. */
+async function reply(to: WhatsAppSender, text: string): Promise<Response> {
+  try {
+    const ids = await sendTwilioText(to, text);
+    after(() => logDelivery(ids).catch((err) => logFailure("twilio delivery check", err)));
+    return twiml();
+  } catch (err) {
+    logFailure("twilio reply", err);
+    return twiml(text);
+  }
+}
 
 /**
  * POST /api/webhooks/twilio: WhatsApp messages that arrive through Twilio.
@@ -44,9 +57,9 @@ export async function POST(request: Request) {
     const chat = await chatWith(sender, baseUrl);
     // No phone number and no message text: this log is only for finding faults.
     console.info(`[twilio] answering: ${content.kind}, phone ${chat.owner ? "linked" : "not linked"}`);
-    if (content.kind === "text") return twiml((await answerText(chat, content.text)).text);
-    if (!chat.owner) return twiml((await refuse(chat)).text); // Before any photo is downloaded.
-    if (content.kind === "other") return twiml(REPLY.photoOnly[chat.lang]);
+    if (content.kind === "text") return await reply(sender, (await answerText(chat, content.text)).text);
+    if (!chat.owner) return await reply(sender, (await refuse(chat)).text); // Before any photo is downloaded.
+    if (content.kind === "other") return await reply(sender, REPLY.photoOnly[chat.lang]);
 
     after(async () => {
       try {
@@ -57,7 +70,7 @@ export async function POST(request: Request) {
         await sendTwilioText(sender, REPLY.failed[chat.lang]).catch((e) => logFailure("twilio reply", e));
       }
     });
-    return twiml(REPLY.readingPhoto[chat.lang]);
+    return await reply(sender, REPLY.readingPhoto[chat.lang]);
   } catch (err) {
     logFailure("twilio webhook", err);
     return twiml(REPLY.failed.en);
