@@ -27,7 +27,14 @@ export async function POST(request: Request) {
   }
 
   const incoming = twilioMessage(params);
-  if (!incoming) return twiml();
+  if (!incoming) {
+    console.warn("[twilio] ignored: not a WhatsApp message");
+    return twiml();
+  }
+  if (params.get("AccountSid") !== twilioSettings().accountSid) {
+    // Text is still answered. Photos need the right SID, to be downloaded and answered.
+    console.warn("[twilio] TWILIO_ACCOUNT_SID is not the account this message came from");
+  }
   const { sender, content } = incoming;
 
   try {
@@ -35,6 +42,8 @@ export async function POST(request: Request) {
     if (!isNew) return twiml();
 
     const chat = await chatWith(sender, baseUrl);
+    // No phone number and no message text: this log is only for finding faults.
+    console.info(`[twilio] answering: ${content.kind}, phone ${chat.owner ? "linked" : "not linked"}`);
     if (content.kind === "text") return twiml((await answerText(chat, content.text)).text);
     if (!chat.owner) return twiml((await refuse(chat)).text); // Before any photo is downloaded.
     if (content.kind === "other") return twiml(REPLY.photoOnly[chat.lang]);

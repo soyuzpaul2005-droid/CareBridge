@@ -31,11 +31,14 @@ export interface TwilioMessage {
   content: { kind: "text"; text: string } | { kind: "photo"; mediaUrl: string } | { kind: "other" };
 }
 
-/** Null when the call is not a WhatsApp message to our account. */
+/**
+ * Null when the call is not a WhatsApp message. Call this only after checking the
+ * signature: it is made with our own Auth Token, so it proves the account.
+ */
 export function twilioMessage(params: URLSearchParams): TwilioMessage | null {
   const id = params.get("MessageSid");
   const phone = params.get("From")?.match(/^whatsapp:\+(\d{5,20})$/)?.[1];
-  if (!id || !phone || params.get("AccountSid") !== twilioSettings().accountSid) return null;
+  if (!id || !phone) return null;
   const text = params.get("Body")?.trim();
   const mediaUrl = params.get("MediaUrl0");
   return {
