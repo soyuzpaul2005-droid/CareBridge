@@ -14,6 +14,7 @@ import type {
 
 const STORAGE_KEY = "carebridge_digilocker_vault_v1";
 const VAULT_ID_KEY = "carebridge_digilocker_vault_id";
+const ERASED_KEY = "carebridge_digilocker_erased_v1";
 
 export function loadVault(): FamilyVault {
   if (typeof window === "undefined") {
@@ -86,14 +87,60 @@ export async function fetchRemoteVault(vaultId: string): Promise<{
   }
 }
 
-export async function syncVaultToRemote(vault: FamilyVault): Promise<"mongo" | "local"> {
+// Patients whose WhatsApp link, PIN, photos and audit entries the server still
+// has to erase. Kept until a save has gone through, so that deleting someone
+// while offline is not forgotten.
+type Erased = { vaultId: string; patientId: string };
+
+function readErased(): Erased[] {
+  try {
+    return JSON.parse(window.localStorage.getItem(ERASED_KEY) ?? "[]") as Erased[];
+  } catch {
+    return [];
+  }
+}
+
+function writeErased(list: Erased[]): void {
+  try {
+    window.localStorage.setItem(ERASED_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+let lastSave: Promise<"mongo" | "local"> = Promise.resolve("local");
+
+/** Resolves when every save so far has finished, so the server is up to date. */
+export const vaultSavesDone = () => lastSave;
+
+/**
+ * Saves the vault to the server. Saves go one after another, so an older copy
+ * can never land on top of a newer one.
+ * @param erasedPatientIds Patients who were just deleted or reset.
+ */
+export function syncVaultToRemote(vault: FamilyVault, erasedPatientIds: string[] = []): Promise<"mongo" | "local"> {
+  const { vaultId } = vault;
+  if (erasedPatientIds.length) {
+    writeErased([...readErased(), ...erasedPatientIds.map((patientId) => ({ vaultId, patientId }))]);
+  }
+  lastSave = lastSave.then(() => putVault(vault, erasedPatientIds));
+  return lastSave;
+}
+
+async function putVault(vault: FamilyVault, justErased: string[]): Promise<"mongo" | "local"> {
+  const erasedPatientIds = [
+    ...new Set([...justErased, ...readErased().filter((e) => e.vaultId === vault.vaultId).map((e) => e.patientId)]),
+  ];
   try {
     const res = await fetch("/api/digilocker/vault", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ vault }),
+      body: JSON.stringify({ vault, erasedPatientIds }),
+      // The next save waits for this one, so it must not hang.
+      signal: AbortSignal.timeout(20_000),
     });
     if (!res.ok) return "local";
+    writeErased(readErased().filter((e) => e.vaultId !== vault.vaultId || !erasedPatientIds.includes(e.patientId)));
     const data = (await res.json()) as { ok?: boolean; persisted?: "mongo" | "local" };
     return data.ok && data.persisted === "mongo" ? "mongo" : "local";
   } catch {
@@ -125,9 +172,29 @@ export async function fetchRemoteBrief(token: string): Promise<{
   }
 }
 
+/** The id is all it takes to open a vault on another device, so it must be impossible to guess. */
 export function generateNewVaultId(): string {
-  const part = Math.random().toString(36).slice(2, 8).toUpperCase();
-  return `CB-FAMILY-${part}`;
+  const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const random = crypto.getRandomValues(new Uint8Array(20));
+  const id = Array.from(random, (n) => letters[n % letters.length]).join("");
+  return `CB-FAMILY-${id.replace(/(.{5})(?=.)/g, "$1-")}`;
+}
+
+/**
+ * A copy of a vault under a new id that nobody else knows. Doctor QR links and
+ * the audit log stay with the old vault: a link shared from there must not open
+ * this one.
+ */
+export function privateCopy(vault: FamilyVault): FamilyVault {
+  return {
+    ...vault,
+    vaultId: generateNewVaultId(),
+    profiles: vault.profiles.map((p) => ({
+      ...p,
+      consent: { ...p.consent, shareToken: undefined, shareTtl: undefined, shareExpiresAt: undefined },
+    })),
+    auditLogs: [],
+  };
 }
 
 export function appendAudit(
@@ -393,11 +460,17 @@ export function addLabToProfile(
   };
 }
 
+/** Keeps a document without touching the health status, in place of an earlier copy. */
+export function fileDocument(profile: DigiLockerPatientProfile, doc: DocumentRecord): DigiLockerPatientProfile {
+  return { ...profile, documents: [doc, ...profile.documents.filter((d) => d.id !== doc.id)] };
+}
+
 /**
  * Reconcile a newly extracted DocumentRecord into the patient's LivingHealthStatus:
  * - Superseded meds sharing the same genericName are moved into supersededMedications
  *   with replacedByMedicationId & supersededDate.
  * - New diagnoses, labs, and allergies are merged cleanly.
+ * - An older paper never replaces a newer dose.
  */
 export function reconcileDocumentIntoProfile(
   profile: DigiLockerPatientProfile,
@@ -415,6 +488,7 @@ export function reconcileDocumentIntoProfile(
     );
     if (matchIdx >= 0) {
       const old = nextActiveMeds[matchIdx];
+      if (old.startDate > payload.date) continue;
       nextActiveMeds.splice(matchIdx, 1);
       nextSuperseded.unshift({
         ...old,
@@ -488,8 +562,7 @@ export function reconcileDocumentIntoProfile(
   }
 
   return {
-    ...profile,
-    documents: [{ ...doc, reconciled: true }, ...profile.documents],
+    ...fileDocument(profile, { ...doc, reconciled: true }),
     healthStatus: {
       activeDiagnoses: nextDiagnoses,
       activeMedications: nextActiveMeds,

@@ -101,7 +101,7 @@ export function DeveloperModal({ open, onClose }: { open: boolean; onClose: () =
         <div className="rounded-2xl border border-[#e4e1d8] bg-white p-4">
           <h3 className="font-mono text-sm font-bold">explain_medicine(generic_name, lang)</h3>
           <p className="mt-1 text-sm text-[#4f6459]">
-            {bn ? "একটি ওষুধের সহজ ভাষার গাইড JSON আকারে দেয়। openFDA ও RxNorm সরাসরি দেখে। রোগীর কোনো তথ্য পাঠানো হয় না।" : "Returns a plain-language medicine guide as JSON, with live openFDA and RxNorm lookups. No patient data is sent."}
+            {bn ? "একটি ওষুধের সহজ ভাষার গাইড JSON আকারে দেয়। প্রথমে RxNorm-এ প্রমাণ নাম ও আইডি, তারপর openFDA-তে সরকারি লেবেল দেখে। রোগীর কোনো তথ্য পাঠানো হয় না।" : "Returns a plain-language medicine guide as JSON. It finds the standard id in RxNorm, then the official label in openFDA. No patient data is sent."}
           </p>
           <form onSubmit={run} className="mt-3 flex flex-wrap items-end gap-2">
             <label className="flex min-w-40 flex-1 flex-col gap-1 font-mono text-xs font-semibold">

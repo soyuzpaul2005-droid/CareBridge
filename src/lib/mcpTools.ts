@@ -7,11 +7,11 @@ export const EXPLAIN_MEDICINE = {
   name: "explain_medicine",
   title: "Explain a medicine",
   description:
-    "Plain-language guide to one medicine in English or Bengali: what it does, how to take it, side effects, red-flag symptoms and the missed-dose rule. Looks up openFDA and RxNorm live. General information, not medical advice.",
+    "Plain-language guide to one medicine in English or Bengali: what it does, how to take it, side effects, red-flag symptoms and the missed-dose rule. Finds the medicine's standard id in RxNorm, then its official US label in openFDA, including drug interactions. Works offline for common Indian medicines. General information, not medical advice.",
   inputSchema: {
     type: "object",
     properties: {
-      generic_name: { type: "string", description: "Generic name, e.g. Telmisartan", minLength: 1, maxLength: 100 },
+      generic_name: { type: "string", description: "Generic name, e.g. Telmisartan. Indian names such as Paracetamol work too.", minLength: 1, maxLength: 100 },
       lang: { type: "string", enum: ["en", "bn"], default: "en", description: "en for English, bn for Bengali" },
     },
     required: ["generic_name"],

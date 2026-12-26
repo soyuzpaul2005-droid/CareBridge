@@ -14,6 +14,7 @@ import {
   FilePlus2,
   FlaskConical,
   History,
+  MessageCircle,
   Pill,
   PlusCircle,
   QrCode,
@@ -24,6 +25,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
+import { withSampleRx } from "@/data/digilockerSeed";
 import {
   computePreVisitTestGaps,
   isRecentDuplicateLab,
@@ -38,7 +40,9 @@ import {
   appendAudit,
   createShareToken,
   fetchRemoteVault,
+  fileDocument,
   loadVault,
+  privateCopy,
   reconcileDocumentIntoProfile,
   removeProfileFromVault,
   resetVault,
@@ -63,8 +67,11 @@ import { AddProfileModal } from "./AddProfileModal";
 import { AddRecordModal } from "./AddRecordModal";
 import { DeveloperModal } from "./DeveloperModal";
 import { PillScheduleCard } from "./PillScheduleCard";
+import { PinSetting } from "./PinSetting";
 import { ShareQrModal } from "./ShareQrModal";
 import { UploadOcrModal } from "./UploadOcrModal";
+import { useWhatsAppVault } from "./useWhatsAppVault";
+import { AuditTags, WhatsAppVaultDrawer } from "./WhatsAppVaultDrawer";
 
 const noopSubscribe = () => () => {};
 let cachedTodayIso: string | null = null;
@@ -87,10 +94,12 @@ export function HealthLockerApp() {
   const [addProfileOpen, setAddProfileOpen] = useState(false);
   const [addRecordOpen, setAddRecordOpen] = useState(false);
   const [developerOpen, setDeveloperOpen] = useState(false);
+  const [whatsappOpen, setWhatsappOpen] = useState(false);
   const [switchVaultInput, setSwitchVaultInput] = useState("");
   const [syncState, setSyncState] = useState<"syncing" | "mongo" | "local">("syncing");
   const [toast, setToast] = useState<string | null>(null);
   const initialSyncDone = useRef(false);
+  const lastSave = useRef<Promise<unknown> | null>(null);
 
   const vault = useMemo(
     () => vaultOverride ?? (isClient ? loadVault() : null),
@@ -105,40 +114,55 @@ export function HealthLockerApp() {
     let cancelled = false;
     void fetchRemoteVault(local.vaultId).then(async ({ vault: remote, persisted }) => {
       if (cancelled) return;
-      if (persisted === "local") {
-        setSyncState("local");
+      const found = remote?.profiles?.length ? remote : local;
+      const current = withSampleRx(found);
+      if (current !== local) {
+        setVaultOverride(current);
+        saveVault(current);
+      }
+      if (persisted === "local" || current === remote) {
+        setSyncState(persisted);
         return;
       }
-      if (remote && remote.profiles?.length) {
-        setVaultOverride(remote);
-        saveVault(remote);
-        setSyncState("mongo");
-      } else {
-        const result = await syncVaultToRemote(local);
-        if (!cancelled) setSyncState(result);
-      }
+      const result = await syncVaultToRemote(current);
+      if (!cancelled) setSyncState(result);
     });
     return () => {
       cancelled = true;
+      initialSyncDone.current = false;
     };
   }, [isClient]);
 
-  const persist = (next: FamilyVault) => {
+  const profile = useMemo(
+    () => vault?.profiles.find((p) => p.id === activeProfileId) ?? vault?.profiles[0] ?? null,
+    [vault, activeProfileId],
+  );
+
+  const whatsappVault = useWhatsAppVault(vault?.vaultId, profile?.id, whatsappOpen);
+  const whatsappAudit = whatsappVault.status?.audit;
+  // A photo that was just added to the vault can still be in the server's last answer.
+  const whatsappUploads = (whatsappVault.status?.uploads ?? []).filter(
+    (u) => !profile?.documents.some((d) => d.id === u.id),
+  );
+
+  /** @param erasedPatientIds Patients whose WhatsApp link, PIN, photos and log the server must erase too. */
+  const persist = (next: FamilyVault, erasedPatientIds?: string[]) => {
     setVaultOverride(next);
     saveVault(next);
     setSyncState("syncing");
-    void syncVaultToRemote(next).then((res) => setSyncState(res));
+    const save = syncVaultToRemote(next, erasedPatientIds);
+    lastSave.current = save;
+    void save.then((res) => {
+      if (lastSave.current !== save) return; // A newer save is still on its way.
+      setSyncState(res);
+      void whatsappVault.refresh();
+    });
   };
 
   const flash = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(null), 2800);
   };
-
-  const profile = useMemo(
-    () => vault?.profiles.find((p) => p.id === activeProfileId) ?? vault?.profiles[0] ?? null,
-    [vault, activeProfileId],
-  );
 
   const safetyAlerts = useMemo(
     () => (profile ? runSafetyChecks(profile.healthStatus) : []),
@@ -150,10 +174,11 @@ export function HealthLockerApp() {
     [profile, todayIso],
   );
 
-  const profileLogs = useMemo(
-    () => (vault && profile ? vault.auditLogs.filter((l) => l.patientId === profile.id) : []),
-    [vault, profile],
-  );
+  const profileLogs = useMemo(() => {
+    if (!vault || !profile) return [];
+    const inVault = vault.auditLogs.filter((l) => l.patientId === profile.id);
+    return [...inVault, ...(whatsappAudit ?? [])].sort((a, b) => b.when.localeCompare(a.when));
+  }, [vault, profile, whatsappAudit]);
 
   if (!vault || !profile || !todayIso) {
     return (
@@ -205,6 +230,7 @@ export function HealthLockerApp() {
   };
 
   const handleReconcile = (doc: DocumentRecord) => {
+    const docName = doc.source === "whatsapp" ? `${doc.title} (WhatsApp photo)` : doc.fileName;
     const nextProfiles = vault.profiles.map((p) =>
       p.id === profile.id ? reconcileDocumentIntoProfile(p, doc) : p,
     );
@@ -214,15 +240,38 @@ export function HealthLockerApp() {
         patientId: profile.id,
         who: vault.caregiverName,
         action: "document_reconciled",
-        detail: `Reconciled ${doc.fileName} (${doc.extractedPayload.medications.length} meds, ${doc.extractedPayload.labs.length} labs)`,
+        detail: `Reconciled ${docName} (${doc.extractedPayload.medications.length} meds, ${doc.extractedPayload.labs.length} labs)`,
       },
     );
     persist(nextVault);
     flash(
       lang === "bn"
         ? "নতুন প্রেসক্রিপশন স্বাস্থ্য রেকর্ডে যুক্ত হয়েছে।"
-        : `Reconciled ${doc.fileName} into Living Health Status.`,
+        : `Reconciled ${docName} into Living Health Status.`,
     );
+  };
+
+  /** Keeps a photo from WhatsApp as a document, for example an old paper that should not change today's medicines. */
+  const handleFileUpload = (doc: DocumentRecord) => {
+    const nextProfiles = vault.profiles.map((p) => (p.id === profile.id ? fileDocument(p, doc) : p));
+    persist(
+      appendAudit(
+        { ...vault, profiles: nextProfiles },
+        {
+          patientId: profile.id,
+          who: vault.caregiverName,
+          action: "document_reconciled",
+          detail: `Kept ${doc.title} (WhatsApp photo) as a document only. Medicines and results were not changed`,
+        },
+      ),
+    );
+    flash(lang === "bn" ? "কাগজটি ভল্টে রাখা হয়েছে।" : `Kept ${doc.title} as a document.`);
+  };
+
+  const handleCreatePrivateVault = () => {
+    const next = privateCopy(vault);
+    persist(next);
+    flash(`Created your private vault ${next.vaultId}. Keep this id: it opens the vault on another device.`);
   };
 
   const handleReset = () => {
@@ -231,7 +280,7 @@ export function HealthLockerApp() {
     );
     if (!ok) return;
     const fresh = resetVault(vault.vaultId);
-    persist(fresh);
+    persist(fresh, vault.profiles.map((p) => p.id));
     setActiveProfileId(fresh.profiles[0]?.id ?? "");
     flash("Restored Kolkata sample family vault.");
   };
@@ -264,7 +313,7 @@ export function HealthLockerApp() {
     );
     if (!ok) return;
     const nextVault = removeProfileFromVault(vault, profile.id);
-    persist(nextVault);
+    persist(nextVault, [profile.id]);
     setActiveProfileId(nextVault.profiles[0]?.id ?? "");
     flash(`Deleted ${profile.name}'s profile (DPDP erasure).`);
   };
@@ -377,7 +426,7 @@ export function HealthLockerApp() {
       setSwitchVaultInput("");
       flash(`Opened cloud vault ${targetId}.`);
     } else if (persisted === "mongo") {
-      const next = { ...vault, vaultId: targetId };
+      const next = { ...privateCopy(vault), vaultId: targetId };
       persist(next);
       setSwitchVaultInput("");
       flash(`Created new cloud vault ${targetId}.`);
@@ -441,6 +490,21 @@ export function HealthLockerApp() {
             >
               <FilePlus2 className="size-4" aria-hidden />
               {lang === "bn" ? "প্রেসক্রিপশন আপলোড" : "Upload Rx / Lab"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setWhatsappOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#d3cfc3] bg-white px-4 py-2 text-xs font-semibold text-[#183428] hover:bg-[#efece4]"
+            >
+              <MessageCircle className="size-4" aria-hidden />
+              {lang === "bn" ? "WhatsApp ভল্ট" : "WhatsApp Vault"}
+              {whatsappUploads.length > 0 && (
+                <span className="rounded-full bg-[#183428] px-1.5 text-[11px] font-bold text-[#e3f26f]">
+                  {whatsappUploads.length}
+                  <span className="sr-only">{lang === "bn" ? "টি ছবি দেখা বাকি" : " photos to check"}</span>
+                </span>
+              )}
             </button>
 
             <button
@@ -888,8 +952,10 @@ export function HealthLockerApp() {
                       className="rounded-2xl border border-[#dedad0] bg-[#efece3]/70 p-4 opacity-80"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <strong className="text-sm font-semibold text-[#5b6d63] line-through">
-                          {m.brandName} ({m.genericName} {m.dose})
+                        <strong className="text-sm font-semibold text-[#5b6d63]">
+                          <MedicineButton medicine={m}>
+                            <span className="line-through">{m.brandName} ({m.genericName} {m.dose})</span>
+                          </MedicineButton>
                         </strong>
                         <span className="rounded-full border border-[#cfc9bc] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#4f6459]">
                           Superseded on {m.supersededDate}
@@ -985,6 +1051,12 @@ export function HealthLockerApp() {
                 </div>
               );
             })}
+            <PinSetting
+              key={`${vault.vaultId}/${profile.id}`}
+              owner={{ vaultId: vault.vaultId, patientId: profile.id }}
+              required={whatsappVault.status?.pinRequired ?? null}
+              onChanged={whatsappVault.refresh}
+            />
           </div>
         </div>
 
@@ -1015,6 +1087,7 @@ export function HealthLockerApp() {
                     </span>
                   </div>
                   <p className="mt-0.5 text-[#364f42]">{log.detail}</p>
+                  <AuditTags log={log} />
                   {log.consentTokenId && (
                     <span className="mt-1 inline-block rounded-full bg-[#f4f2ec] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#4f6459]">
                       token: {log.consentTokenId}
@@ -1035,6 +1108,20 @@ export function HealthLockerApp() {
       />
 
       <DeveloperModal open={developerOpen} onClose={() => setDeveloperOpen(false)} />
+
+      <WhatsAppVaultDrawer
+        open={whatsappOpen}
+        onClose={() => setWhatsappOpen(false)}
+        vault={vault}
+        profile={profile}
+        status={whatsappVault.status}
+        failed={whatsappVault.failed}
+        uploads={whatsappUploads}
+        refresh={whatsappVault.refresh}
+        onAddUpload={handleReconcile}
+        onFileUpload={handleFileUpload}
+        onCreatePrivateVault={handleCreatePrivateVault}
+      />
 
       <UploadOcrModal
         open={uploadOpen}

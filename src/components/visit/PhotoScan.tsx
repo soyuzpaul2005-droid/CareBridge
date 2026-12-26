@@ -5,6 +5,7 @@ import { FileScan, FlaskConical, ImagePlus, Info, LoaderCircle, Pill, ShieldAler
 import { api } from "@/lib/api";
 import type { ExtractionResult, PrescriptionExtraction } from "@/lib/extraction/schema";
 import type { TranslationKey } from "@/lib/i18n";
+import { shrinkDocumentPhoto } from "@/lib/image";
 import type { HospitalId } from "@/lib/types";
 import { problemText, type UiProblem } from "@/lib/uiText";
 import { useI18n } from "../LanguageProvider";
@@ -16,26 +17,6 @@ const DOC_LABEL: Record<PrescriptionExtraction["documentType"], TranslationKey> 
   other: "docOther",
   unreadable: "docUnreadable",
 };
-
-/** Long edge after shrinking: plenty for handwriting, and well under the 5 MB limit. */
-const MAX_EDGE = 2000;
-
-/** Shrink and re-encode as JPEG in the browser. Throws if it cannot decode the file (e.g. HEIC). */
-async function shrink(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  try {
-    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-    if (!blob) throw new Error("encode failed");
-    return blob;
-  } finally {
-    bitmap.close();
-  }
-}
 
 function isEmpty(x: PrescriptionExtraction): boolean {
   return !x.diagnoses.length && !x.medicines.length && !x.allergies.length && !x.labTests.length && !x.notes;
@@ -101,7 +82,7 @@ export function PhotoScan({ patientId, hospitalId, onAdd, onError }: PhotoScanPr
     try {
       let image: Blob;
       try {
-        image = await shrink(file);
+        image = await shrinkDocumentPhoto(file);
       } catch {
         return setProblem({ key: "photoBadType" });
       }

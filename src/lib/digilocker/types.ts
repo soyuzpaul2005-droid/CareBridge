@@ -144,6 +144,10 @@ export interface DocumentRecord {
   reconciled: boolean;
   extractedPayload: ExtractedPayload;
   uploadedAt: string;
+  /** Where it came in; the website when absent. */
+  source?: "website" | "whatsapp";
+  /** True for built-in sample values that were not read from the patient's own document. */
+  isSample?: boolean;
 }
 
 export type ShareTtlOption = "15m" | "24h";
@@ -172,9 +176,21 @@ export interface AuditLogEntry {
     | "qr_token_generated"
     | "consent_updated"
     | "document_reconciled"
-    | "pill_voice_played";
+    | "pill_voice_played"
+    | "whatsapp_fetch_sent"
+    | "whatsapp_fetch_needs_details"
+    | "whatsapp_fetch_denied"
+    | "whatsapp_listed"
+    | "whatsapp_report_opened"
+    | "whatsapp_uploaded"
+    | "whatsapp_link_changed"
+    | "whatsapp_pin_changed";
   detail: string;
   consentTokenId?: string;
+  /** WhatsApp entries: the sender with all but the last digits hidden. */
+  maskedSender?: string;
+  /** WhatsApp entries: when the secure link that was sent stops working. */
+  tokenExpiry?: string;
 }
 
 /** Family / Caregiver multi-profile vault patient record (FHIR Patient / ABHA-ready). */

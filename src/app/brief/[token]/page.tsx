@@ -275,9 +275,11 @@ function DoctorBriefContent() {
                 <ul className="space-y-2">
                   {hs.supersededMedications.map((m) => (
                     <li key={m.id} className="rounded-xl border border-[#e4e1d8] bg-[#f4f2ec] p-3 text-xs text-[#364f42]">
-                      <span className="line-through opacity-75">
-                        {m.genericName} {m.dose}
-                      </span>
+                      <MedicineButton medicine={m}>
+                        <span className="line-through opacity-75">
+                          {m.genericName} {m.dose}
+                        </span>
+                      </MedicineButton>
                       <span className="block font-semibold text-[#183428]">
                         {m.supersededNote ?? `Superseded on ${m.supersededDate}`}
                       </span>

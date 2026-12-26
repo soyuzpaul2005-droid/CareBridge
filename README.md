@@ -145,6 +145,116 @@ sample prescription comes back instead, so the flow can be shown. Either way
 nothing is saved until the doctor saves the visit. With a key, the photo goes to
 Anthropic, so use test documents only.
 
+## WhatsApp Vault
+
+Patients add papers on the website or as a WhatsApp photo, then get any of them
+back in WhatsApp by asking for it. Open the **DigiLocker** page (`/digilocker`)
+and press **WhatsApp Vault**.
+
+### Demo (no WhatsApp account needed)
+
+The drawer holds a chat simulator. It runs the same agent as the real webhook
+([agent.ts](src/lib/whatsapp/agent.ts)) on the vault you have open.
+
+1. Press **Upload Rx / Lab**, then **Try Sample Lab Report (Creatinine)**, and
+   save it. In the simulator send `Give my Creatinine report`. A short summary
+   comes back with a link that counts down from 10 minutes and opens once.
+2. Send `Give my prescription`. Several match, so the agent asks for the date
+   and the doctor's name. Reply `12 Dec Dr. Sen` to get the right one.
+3. Turn on **Require PIN on WhatsApp Fetch** and ask again. The chat leaves the
+   results out, and the link asks for the PIN.
+4. Choose **Unknown phone** to see a stranger refused. Choose **No signal** to
+   see messages wait on the phone and go out later.
+5. Each step appears in the **Audit Log** with the time, the masked number and
+   when the link expires.
+
+| Message | What comes back |
+| --- | --- |
+| `Give my <report>`, `Get <report>` | The report if exactly one matches, otherwise a question about its date and doctor |
+| `12 Dec Dr. Sen` | The report with that date and doctor |
+| `LIST`, `LATEST` | Numbered titles and dates, without results. Reply with a number to get one |
+| A photo of a paper | It is read and saved. Its medicines join the patient's list only after they are approved on the website |
+| `UNLINK` | Disconnects the phone |
+
+All of it works in English and Bengali.
+
+### How records stay private
+
+| Risk | What stops it |
+| --- | --- |
+| A forged webhook call | `X-Hub-Signature-256` is checked over the raw body with `META_APP_SECRET`, in constant time. A call that fails gets a 401 before it is read. The old SHA-1 header is ignored ([route.ts](src/app/api/webhooks/whatsapp/route.ts), [security.ts](src/lib/whatsapp/security.ts)) |
+| Another person's phone | A phone sees records only after it sends a one-time code made on the website. Numbers are kept only as a keyed SHA-256 hash, and every report is bound to the hash of its owner's phone ([vault.ts](src/lib/whatsapp/vault.ts)) |
+| A forwarded link | It is signed, opens once and expires after 10 minutes. It holds no report id, and its token sits after the `#`, so it never reaches server logs |
+| An unlocked phone in other hands | The 4-digit Vault PIN. It is typed on the secure page, never in the chat, and five wrong tries lock it for 15 minutes |
+| Logs | Errors are logged without phone numbers, messages or report text ([http.ts](src/lib/whatsapp/http.ts)). Every request goes to the Audit Log: sent, more details needed, or refused |
+
+Limits of this build:
+
+- **The website has no sign-in.** Whoever has a vault id can open that vault, and
+  every visitor shares the sample vault. A real phone therefore cannot be linked
+  to the sample vault; **Create my private vault** makes a copy first. Use test
+  data only.
+- Photos sent to a real number are read only when `ANTHROPIC_API_KEY` is set.
+  Without it the agent says so and saves nothing. The simulator saves a sample
+  and says that it is one.
+- The secure page shows the details read from the paper. The photo itself is not
+  kept.
+- Without MongoDB, linked phones, PINs, links and WhatsApp audit entries live in
+  server memory and are lost on restart.
+
+### Connect a real WhatsApp number
+
+1. In the [Meta App Dashboard](https://developers.facebook.com/apps), create an
+   app with the use case **Connect with customers through WhatsApp**. Under
+   **Use cases > Customize > API Setup**, copy the phone number ID into
+   `WHATSAPP_PHONE_NUMBER_ID` and an access token into `WHATSAPP_ACCESS_TOKEN`.
+   That token expires quickly, so use a
+   [system user token](https://developers.facebook.com/documentation/business-messaging/whatsapp/access-tokens#system-user-access-tokens)
+   for anything longer than a short test.
+2. Copy the app secret from the app's **Basic** settings into `META_APP_SECRET`,
+   choose a long random text for `WHATSAPP_VERIFY_TOKEN`, put the number patients
+   write to in `WHATSAPP_NUMBER`, and deploy with these set.
+3. Under **Use cases > Customize > Configuration**, enter
+   `https://<your site>/api/webhooks/whatsapp` and the same verify token, then
+   subscribe to the **messages** field.
+4. On the DigiLocker page open **WhatsApp Vault**, press **Create my private
+   vault**, then **Link my phone**, and send the code from that phone.
+
+### Routes
+
+| Method & path | Does |
+| --- | --- |
+| `GET` / `POST /api/webhooks/whatsapp` | Meta's setup check / incoming messages |
+| `GET /api/whatsapp/status` | Linked phone, PIN setting, photos to review and WhatsApp audit entries of one patient |
+| `POST` / `DELETE /api/whatsapp/link` | Make a one-time code / unlink the phone |
+| `PUT /api/whatsapp/pin` | Turn the Vault PIN on or off |
+| `POST /api/whatsapp/simulate` | One message or photo from the simulator |
+| `POST /api/whatsapp/report` | Check or open the report behind a secure link |
+| `DELETE /api/whatsapp/uploads` | Drop a photo that waits for review |
+
+## Medicine Intelligence
+
+Click a medicine on the DigiLocker page, in the pill schedule or in the doctor
+brief. Its drawer explains what the medicine does, how to take it, its side
+effects and where the information comes from, in English and Bengali, and can
+read each tab aloud.
+
+1. The built-in guide
+   ([drugKnowledgeFallback.ts](src/data/drugKnowledgeFallback.ts)) shows at once,
+   also offline. It covers eleven common medicines, among them telmisartan,
+   metformin, aspirin, clopidogrel, aceclofenac, atorvastatin and pantoprazole.
+2. [drugInfoService.ts](src/services/drugInfoService.ts) then asks
+   [RxNorm](https://lhncbc.nlm.nih.gov/RxNav/APIs/RxNormAPIs.html) for the
+   medicine's RxCUI and [openFDA](https://open.fda.gov/apis/drug/label/) for its
+   official US label. Neither needs a key, and only the medicine's name is sent.
+   Indian names are mapped first, such as paracetamol to acetaminophen.
+3. The badge says what you are reading: `Live: openFDA + RxCUI 73494`, or
+   `Saved offline copy` when there is no connection or no US label.
+
+The `explain_medicine(generic_name, lang)` tool under **MCP Tools** uses the same
+lookup. The built-in guide is general information written for this demo; no
+doctor or pharmacist has reviewed it.
+
 ## Layout
 
 | Path | What it does |
@@ -161,6 +271,10 @@ Anthropic, so use test documents only.
 | `src/lib/speech.ts` | Types for the browser's speech recognition |
 | `src/components/` | Dashboard (the five sections), header, consent card, session toolbar and delete dialog, visit reason, briefing, visit form (`visit/` holds its voice, photo and clash-check parts) |
 | `src/components/home/` | Everwell sections: hero, memory cards, visit timeline, guide (FAQ), footer |
+| `src/lib/digilocker/`, `src/components/digilocker/` | The DigiLocker page: family vault, uploads, safety alerts, pill schedule, consent, audit log and the WhatsApp Vault drawer |
+| `src/lib/whatsapp/` | WhatsApp Vault on the server: commands, report matching, linked phones, PIN, one-time links and calls to Meta |
+| `src/app/r/` | The secure page behind a report link |
+| `src/services/drugInfoService.ts`, `src/components/medicine/` | Medicine Intelligence: the RxNorm and openFDA lookup, and the drawer |
 | `src/app/everwell.css` | The Everwell stylesheet, plus CareVault additions |
 | `docs/everwell-api-contract.md` | The Everwell backend contract, mapped to these routes |
 | `test_geniffy.py` | Geniffy SDK smoke test (save, wait, briefing, forget). Needs `pip install geniffy`; reads the key from `.env.local` |

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Moon, Square, Sun, Sunrise, Volume2 } from "lucide-react";
 import { MedicineButton } from "@/components/medicine/MedicineDrawer";
 import type { LivingHealthStatus, MedicationEntry, MedicationTiming } from "@/lib/digilocker/types";
@@ -241,9 +241,12 @@ export function PillScheduleCard({ healthStatus, lang, onVoicePlayed }: PillSche
               ? "পুরোনো বন্ধ ওষুধ (খাবেন না): "
               : "Do NOT take superseded doses: "}
           </strong>
-          {healthStatus.supersededMedications
-            .map((m) => `${m.brandName} (${m.genericName} ${m.dose})`)
-            .join(", ")}
+          {healthStatus.supersededMedications.map((m, i) => (
+            <Fragment key={m.id}>
+              {i > 0 && ", "}
+              <MedicineButton medicine={m}>{`${m.brandName} (${m.genericName} ${m.dose})`}</MedicineButton>
+            </Fragment>
+          ))}
         </div>
       )}
     </section>

@@ -434,9 +434,74 @@ export const DRUG_KNOWLEDGE: DrugKnowledge[] = [
       bn: "ভালো লাগলেও বন্ধ করবেন না। বেশিরভাগ মানুষকে এটি সারাজীবন খেতে হয়, সঙ্গে নিয়মিত TSH রক্ত পরীক্ষা।",
     },
   },
+  {
+    generic: "paracetamol",
+    rxcui: "161",
+    brands: ["acetaminophen", "dolo", "crocin", "calpol", "pacimol"],
+    name: { en: "Paracetamol", bn: "প্যারাসিটামল" },
+    purpose: {
+      en: "Brings down fever. It also eases mild to moderate pain, such as headache, toothache or body ache.",
+      bn: "জ্বর কমায়। মাথাব্যথা, দাঁতব্যথা বা গা-ব্যথার মতো হালকা থেকে মাঝারি ব্যথাও কমায়।",
+    },
+    howToTake: {
+      en: [
+        "Take it before or after food. Both are fine.",
+        "Leave at least 4 to 6 hours between doses.",
+        "Adults should never take more than 4 grams (4,000 mg) in 24 hours, counting every medicine that contains it.",
+        "Ask your doctor for a lower limit if you weigh under 50 kg, drink alcohol often, or have liver problems.",
+        "Many cold, flu and pain medicines also contain paracetamol. Check the label, and do not take two together.",
+        "Avoid alcohol. Together they can harm the liver.",
+      ],
+      bn: [
+        "খাবারের আগে বা পরে, যেকোনো সময় খাওয়া যায়।",
+        "দুটি ডোজের মধ্যে অন্তত ৪ থেকে ৬ ঘণ্টা ব্যবধান রাখুন।",
+        "প্রাপ্তবয়স্করা সব ওষুধ মিলিয়ে ২৪ ঘণ্টায় ৪ গ্রামের (৪,০০০ মিলিগ্রাম) বেশি কখনও খাবেন না।",
+        "ওজন ৫০ কেজির কম হলে, প্রায়ই মদ্যপান করলে বা লিভারের সমস্যা থাকলে ডাক্তারকে জিজ্ঞেস করুন। সীমা আরও কম হতে পারে।",
+        "সর্দি, ফ্লু ও ব্যথার অনেক ওষুধেও প্যারাসিটামল থাকে। লেবেল দেখে নিন, দুটি একসঙ্গে খাবেন না।",
+        "মদ্যপান এড়িয়ে চলুন। এতে লিভারের ক্ষতি হতে পারে।",
+      ],
+    },
+    commonSideEffects: {
+      en: ["Side effects are rare at the right dose", "Mild nausea"],
+      bn: ["সঠিক ডোজে পার্শ্বপ্রতিক্রিয়া খুব কম", "হালকা বমি ভাব"],
+    },
+    redFlagSymptoms: {
+      en: ["You took more than the daily limit, even if you feel well", "Yellow skin or eyes, dark urine, or pain in the upper right of the belly", "Skin rash, blisters or peeling skin", "Swelling of the face, or trouble breathing"],
+      bn: ["দিনের সীমার বেশি খেয়ে ফেলা, ভালো লাগলেও", "ত্বক বা চোখ হলুদ হওয়া, গাঢ় প্রস্রাব, বা পেটের উপরে ডান দিকে ব্যথা", "ত্বকে র‍্যাশ, ফোসকা বা চামড়া ওঠা", "মুখ ফুলে যাওয়া, বা শ্বাসকষ্ট"],
+    },
+    missedDoseRule: {
+      en: "If you take it only when you need it, there is no missed dose. If your doctor gave fixed times, take it when you remember, then wait at least 4 to 6 hours before the next one.",
+      bn: "শুধু দরকার হলে খেলে ডোজ বাদ পড়ার কিছু নেই। ডাক্তার নির্দিষ্ট সময়ে খেতে বললে মনে পড়লেই খেয়ে নিন, তারপর পরের ডোজের আগে অন্তত ৪ থেকে ৬ ঘণ্টা অপেক্ষা করুন।",
+    },
+    stoppingRule: {
+      en: "You can stop when the fever or pain goes. See your doctor if a fever lasts more than 3 days, or if the pain does not go.",
+      bn: "জ্বর বা ব্যথা চলে গেলে বন্ধ করা যায়। জ্বর ৩ দিনের বেশি থাকলে বা ব্যথা না কমলে ডাক্তার দেখান।",
+    },
+  },
 ];
 
 /** Brands that hold more than one medicine, written out as their ingredients. */
 export const COMBINATION_BRANDS: Record<string, string[]> = {
   "zerodol p": ["aceclofenac", "paracetamol"],
+};
+
+/**
+ * Names used in India whose official US name differs, all checked on RxNorm.
+ * RxNorm gives the same answer live; this list is for when it cannot be reached.
+ */
+export const US_NAMES: Record<string, string> = {
+  paracetamol: "acetaminophen",
+  salbutamol: "albuterol",
+  frusemide: "furosemide",
+  glibenclamide: "glyburide",
+  adrenaline: "epinephrine",
+  noradrenaline: "norepinephrine",
+  lignocaine: "lidocaine",
+  amoxycillin: "amoxicillin",
+  thyroxine: "levothyroxine",
+  torasemide: "torsemide",
+  rifampicin: "rifampin",
+  ciclosporin: "cyclosporine",
+  cefalexin: "cephalexin",
+  phenobarbitone: "phenobarbital",
 };

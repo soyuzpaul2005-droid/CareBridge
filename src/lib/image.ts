@@ -36,3 +36,23 @@ export async function compressPatientPhoto(file: File): Promise<string> {
     bitmap.close();
   }
 }
+
+/** Long edge after shrinking: plenty for handwriting, and well under the 5 MB limit. */
+const MAX_DOCUMENT_EDGE = 2000;
+
+/** Shrink a photo of a document and re-encode it as JPEG. Throws if the browser cannot decode the file (e.g. HEIC). */
+export async function shrinkDocumentPhoto(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  try {
+    const scale = Math.min(1, MAX_DOCUMENT_EDGE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob) throw new Error("encode failed");
+    return blob;
+  } finally {
+    bitmap.close();
+  }
+}

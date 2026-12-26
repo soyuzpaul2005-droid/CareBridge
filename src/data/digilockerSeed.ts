@@ -1,9 +1,75 @@
-import type { FamilyVault } from "@/lib/digilocker/types";
+import type { DocumentRecord, FamilyVault } from "@/lib/digilocker/types";
+
+/** The vault every new visitor starts with. It holds made-up patients only. */
+export const SAMPLE_VAULT_ID = "vault-kolkata-family-01";
 
 function daysAgoIso(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() - days);
   return d.toISOString().slice(0, 10);
+}
+
+const SAMPLE_PATIENT_ID = "abha-subrata-64m";
+
+/**
+ * The prescription to fetch over WhatsApp with "Give my prescription", then
+ * "12 Dec Dr. Sen". Always from the most recent 12 December. It continues
+ * medicines the patient already takes, so it changes nothing in their list.
+ */
+function sampleSskmRx(): DocumentRecord {
+  const today = daysAgoIso(0);
+  const thisYear = `${today.slice(0, 4)}-12-12`;
+  const date = thisYear <= today ? thisYear : `${Number(today.slice(0, 4)) - 1}-12-12`;
+  const facility = "SSKM Cardiology OPD";
+  return {
+    id: "doc-sskm-cardio-12dec",
+    patientId: SAMPLE_PATIENT_ID,
+    type: "prescription",
+    title: "SSKM Cardiology Rx",
+    facility,
+    date,
+    fileName: "sskm-cardiology-rx.jpg",
+    confidenceScore: 0.95,
+    reconciled: true,
+    uploadedAt: date,
+    extractedPayload: {
+      facility,
+      doctor: "Dr. R. Sen",
+      date,
+      diagnoses: [{ condition: "Coronary artery disease, stent in place" }],
+      medications: [
+        {
+          genericName: "Aspirin",
+          brandName: "Ecosprin 75",
+          dose: "75 mg",
+          frequency: "Once daily",
+          timing: ["afternoon", "after-food"],
+          therapeuticClass: "antiplatelet",
+        },
+        {
+          genericName: "Clopidogrel",
+          brandName: "Clopilet 75",
+          dose: "75 mg",
+          frequency: "Once daily",
+          timing: ["morning", "after-food"],
+          therapeuticClass: "antiplatelet",
+        },
+      ],
+      labs: [],
+      allergies: [],
+    },
+  };
+}
+
+/** Adds that prescription to sample vaults saved before it existed. Any other vault comes back unchanged. */
+export function withSampleRx(vault: FamilyVault): FamilyVault {
+  const rx = sampleSskmRx();
+  const patient = vault.profiles.find((p) => p.id === SAMPLE_PATIENT_ID);
+  if (!patient || patient.documents.some((d) => d.id === rx.id)) return vault;
+  return {
+    ...vault,
+    profiles: vault.profiles.map((p) => (p === patient ? { ...p, documents: [...p.documents, rx] } : p)),
+  };
 }
 
 /**
@@ -26,7 +92,7 @@ export function createSeedFamilyVault(): FamilyVault {
   const nowIso = new Date().toISOString();
 
   return {
-    vaultId: "vault-kolkata-family-01",
+    vaultId: SAMPLE_VAULT_ID,
     caregiverName: "Anirban Chatterjee (Caregiver)",
     profiles: [
       {
@@ -351,6 +417,7 @@ export function createSeedFamilyVault(): FamilyVault {
               allergies: [],
             },
           },
+          sampleSskmRx(),
         ],
         consent: {
           patientId: "abha-subrata-64m",
