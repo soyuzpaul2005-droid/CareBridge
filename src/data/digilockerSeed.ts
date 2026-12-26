@@ -439,7 +439,7 @@ export function createSeedFamilyVault(): FamilyVault {
       {
         id: "aud-02",
         patientId: "abha-subrata-64m",
-        who: "CareBridge Reconciler",
+        who: "CareVault Reconciler",
         when: d45,
         action: "document_reconciled",
         detail: "Superseded Telmisartan 20 mg → Telmisartan 40 mg (Salt Lake Cardiology)",

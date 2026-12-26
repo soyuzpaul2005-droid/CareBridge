@@ -26,7 +26,7 @@ def load_dotenv(path: Path) -> None:
 
 def main() -> int:
     root = Path(__file__).resolve().parent
-    # CareBridge keeps its key in .env.local (Next.js); .env also works.
+    # CareVault keeps its key in .env.local (Next.js); .env also works.
     load_dotenv(root / ".env.local")
     load_dotenv(root / ".env")
     if not os.environ.get("GENIFFY_API_KEY"):

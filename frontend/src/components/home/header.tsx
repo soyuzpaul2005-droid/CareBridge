@@ -20,7 +20,7 @@ export function Header({
         <a
           href="#overview"
           className="brand"
-          aria-label="CareBridge Continuity of Care home"
+          aria-label="CareVault Continuity of Care home"
         >
           <span className="brand-mark" aria-hidden="true">
             <Plus size={20} strokeWidth={2.5} />

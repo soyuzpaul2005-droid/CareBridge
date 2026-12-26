@@ -206,7 +206,7 @@ export interface Translations {
 export const translations: Record<Locale, Translations> = {
   en: {
     brand: {
-      name: 'carebridge',
+      name: 'carevault',
       subtitle: 'CONTINUITY OF CARE',
     },
     nav: {
@@ -415,15 +415,15 @@ export const translations: Record<Locale, Translations> = {
       errorDiagnosis: 'Please enter a diagnosis or clinical reason.',
     },
     faq: {
-      eyebrow: '05 / CAREBRIDGE GUIDE',
+      eyebrow: '05 / CAREVAULT GUIDE',
       titleLine1: 'Clear memory.',
       titleLine2Serif: 'Safer care.',
-      subtitle: 'How CareBridge keeps Kolkata hospital visits connected.',
+      subtitle: 'How CareVault keeps Kolkata hospital visits connected.',
       cta: 'Log a test visit',
       items: [
         {
           id: 'sskm-nrs',
-          question: 'How does CareBridge stop drug-allergy clashes between hospitals?',
+          question: 'How does CareVault stop drug-allergy clashes between hospitals?',
           answer:
             'When an allergy like Penicillin is saved during an SSKM visit, the next doctor at NRS or a private clinic runs a 30-second Geniffy briefing() with their proposed prescription (such as Amoxicillin 500mg) and immediately sees a red clash alert.',
         },
@@ -431,7 +431,7 @@ export const translations: Record<Locale, Translations> = {
           id: 'duplicate-tests',
           question: 'Why does it highlight lab tests from the last 30 days?',
           answer:
-            'Patients moving between government OPDs and private clinics often repeat costly blood tests like HbA1c or Lipid Profile unnecessarily. CareBridge flags tests completed within the last 30 days in amber.',
+            'Patients moving between government OPDs and private clinics often repeat costly blood tests like HbA1c or Lipid Profile unnecessarily. CareVault flags tests completed within the last 30 days in amber.',
         },
         {
           id: 'corrections',
@@ -456,7 +456,7 @@ export const translations: Record<Locale, Translations> = {
         visitTimeline: 'Visit Timeline',
         addVisit: 'Add Visit',
       },
-      copyright: '© 2026 CareBridge · Continuity of Care Patient Passport',
+      copyright: '© 2026 CareVault · Continuity of Care Patient Passport',
       demoNote:
         'Demo Mode uses synthetic Kolkata OPD test data. Powered by Geniffy memory.',
       disclaimer:
@@ -465,7 +465,7 @@ export const translations: Record<Locale, Translations> = {
   },
   bn: {
     brand: {
-      name: 'carebridge',
+      name: 'carevault',
       subtitle: 'নিরবচ্ছিন্ন চিকিৎসা সেবা',
     },
     nav: {
@@ -715,7 +715,7 @@ export const translations: Record<Locale, Translations> = {
         visitTimeline: 'ভিজিট টাইমলাইন',
         addVisit: 'নতুন ভিজিট',
       },
-      copyright: '© ২০২৬ CareBridge · নিরবচ্ছিন্ন চিকিৎসা পাসপোর্ট',
+      copyright: '© ২০২৬ CareVault · নিরবচ্ছিন্ন চিকিৎসা পাসপোর্ট',
       demoNote:
         'ডেমো মোডে কলকাতার কাল্পনিক ওপিডি টেস্ট ডেটা ব্যবহৃত হয়েছে। Geniffy মেমোরি দ্বারা চালিত।',
       disclaimer:

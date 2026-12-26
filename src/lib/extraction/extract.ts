@@ -92,7 +92,7 @@ export async function extractPrescription(data: Buffer, mediaType: ExtractionIma
 }
 
 function describeApiError(err: unknown): CareBridgeError {
-  console.error("[carebridge] extraction failed:", err);
+  console.error("[carevault] extraction failed:", err);
   if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
     return new CareBridgeError("extraction_failed", "Claude did not accept the API key. Check ANTHROPIC_API_KEY in .env.local.");
   }

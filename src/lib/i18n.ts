@@ -7,7 +7,7 @@ export const LANGUAGES: { code: Lang; label: string; short: string }[] = [
 ];
 
 const en = {
-  appName: "CareBridge",
+  appName: "CareVault",
   tagline: "One patient record across Kolkata hospitals",
 
   // Demo controls
@@ -46,7 +46,7 @@ const en = {
   male: "Male",
   female: "Female",
   bloodGroup: "Blood group",
-  patientId: "CareBridge ID",
+  patientId: "CareVault ID",
   allergies: "Allergies",
   noAllergies: "No known drug allergies",
   conditions: "Active conditions",
@@ -90,7 +90,7 @@ const en = {
   storageMongo: "Directory: MongoDB Atlas",
   storageMemory: "Directory: Local memory",
   realPatient: "LIVE PATIENT",
-  realPatientNote: "Stored in CareBridge database",
+  realPatientNote: "Stored in CareVault database",
   otherSex: "Other",
   addPatientBtn: "Add patient",
   addPatientTitle: "Add a patient",
@@ -105,11 +105,11 @@ const en = {
   addPatientSaving: "Saving…",
   addPatientNameRequired: "Please enter the patient's name.",
   addPatientAgeInvalid: "Enter a valid age between 0 and 130.",
-  patientAdded: "New patient saved to CareBridge.",
+  patientAdded: "New patient saved to CareVault.",
   patientAddPhoto: "Add photo",
   patientChangePhoto: "Change photo",
   patientPhotoSaved: "Patient photo updated.",
-  patientPhotoHint: "Photo appears beside the patient's name across CareBridge.",
+  patientPhotoHint: "Photo appears beside the patient's name across CareVault.",
 
   // Visit reason, asked before the briefing
   reasonTitle: "Reason for today's visit?",
@@ -216,7 +216,7 @@ const en = {
   errNotFound: "That record was not found.",
   errConflict: "That instruction is no longer active. Correct the current one instead.",
   errMemory: "Patient memory is unavailable. Try again in a moment.",
-  errNetwork: "Cannot reach the CareBridge server.",
+  errNetwork: "Cannot reach the CareVault server.",
   errUnexpected: "Something went wrong.",
 
   // Visit form tabs (v2)
@@ -279,7 +279,7 @@ const en = {
   // Delete history dialog
   deleteMyHistory: "Clear / Delete My History",
   deleteTitle: "Delete {name}'s history?",
-  deleteBody: "This permanently erases everything CareBridge holds for this patient, from every hospital: visits, diagnoses, medicines, allergies, lab tests, the memory used for briefings, and every consent.",
+  deleteBody: "This permanently erases everything CareVault holds for this patient, from every hospital: visits, diagnoses, medicines, allergies, lab tests, the memory used for briefings, and every consent.",
   deleteIrreversible: "It cannot be undone. Paper records kept by hospitals are not affected.",
   deleteAck: "The patient (or their guardian) has asked for their history to be deleted.",
   deletePermanently: "Delete permanently",
@@ -296,7 +296,7 @@ const en = {
   navAddVisit: "Add Visit",
   navPrimary: "Sections",
   demoBadge: "Demo Mode: Test Data",
-  homeLink: "CareBridge home",
+  homeLink: "CareVault home",
 
   heroEyebrow: "ONE RECORD. EVERY HOSPITAL.",
   heroTitle1: "Your history.",
@@ -415,17 +415,17 @@ const en = {
   voiceSampleText: "Visited NRS OPD for persistent throat infection and fever.",
   photoSample: "Simulate Sample Prescription Scan",
 
-  faqEyebrow: "05 / CAREBRIDGE GUIDE",
+  faqEyebrow: "05 / CAREVAULT GUIDE",
   faqTitle1: "Clear memory.",
   faqTitle2: "Safer care.",
-  faqSubtitle: "How CareBridge keeps Kolkata hospital visits connected.",
+  faqSubtitle: "How CareVault keeps Kolkata hospital visits connected.",
   faqCta: "Log a test visit",
-  faq1Q: "How does CareBridge stop drug-allergy clashes between hospitals?",
+  faq1Q: "How does CareVault stop drug-allergy clashes between hospitals?",
   faq1A:
     "When an allergy like Penicillin is saved during an SSKM visit, the next doctor at NRS or a private clinic asks for a 30-second briefing with their proposed prescription (such as Amoxicillin 500mg) and immediately sees a red clash alert.",
   faq2Q: "Why does it highlight lab tests from the last 30 days?",
   faq2A:
-    "Patients moving between government OPDs and private clinics often repeat costly blood tests like HbA1c or Lipid Profile unnecessarily. CareBridge flags tests completed within the last 30 days in amber.",
+    "Patients moving between government OPDs and private clinics often repeat costly blood tests like HbA1c or Lipid Profile unnecessarily. CareVault flags tests completed within the last 30 days in amber.",
   faq3Q: "What happens when a medicine is stopped or a dose changes?",
   faq3A:
     "\"Stop / Change dose\" and \"Edit / Correct\" retire the outdated instruction or diagnosis instead of deleting it. It is marked superseded or corrected, so the next doctor sees what is current and what changed.",
@@ -435,7 +435,7 @@ const en = {
 
   footTagline1: "One record.",
   footTagline2: "Every doctor.",
-  footCopyright: "© 2026 CareBridge · Continuity of Care Patient Passport",
+  footCopyright: "© 2026 CareVault · Continuity of Care Patient Passport",
   footDemoNote: "Demo Mode uses synthetic Kolkata OPD test data. Powered by Geniffy memory.",
   footDisclaimer:
     "Demonstration prototype only — not a certified medical record or emergency service. For medical emergencies, call your local emergency number.",
@@ -856,7 +856,7 @@ const bn: Record<TranslationKey, string> = {
 
   footTagline1: "একটি রেকর্ড।",
   footTagline2: "প্রতিটি ডাক্তারের কাছে।",
-  footCopyright: "© ২০২৬ CareBridge · নিরবচ্ছিন্ন চিকিৎসা পাসপোর্ট",
+  footCopyright: "© ২০২৬ CareVault · নিরবচ্ছিন্ন চিকিৎসা পাসপোর্ট",
   footDemoNote: "ডেমো মোডে কলকাতার কাল্পনিক ওপিডি টেস্ট ডেটা ব্যবহৃত হয়েছে। Geniffy মেমোরি দ্বারা চালিত।",
   footDisclaimer:
     "শুধুমাত্র প্রদর্শনী প্রোটোটাইপ — এটি অনুমোদিত মেডিকেল রেকর্ড বা জরুরি সেবা নয়। জরুরি প্রয়োজনে স্থানীয় জরুরি নম্বরে কল করুন।",

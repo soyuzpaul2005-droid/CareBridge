@@ -14,7 +14,7 @@ export async function respond<T>(work: () => Promise<T>, status = 200): Promise<
       const body: ErrorBody = { error: { code: err.code, message: err.message, issues: err.issues } };
       return Response.json(body, { status: err.status });
     }
-    console.error("[carebridge] unexpected error:", err);
+    console.error("[carevault] unexpected error:", err);
     const body: ErrorBody = { error: { code: "memory_unavailable", message: "Something went wrong on the server." } };
     return Response.json(body, { status: 500 });
   }

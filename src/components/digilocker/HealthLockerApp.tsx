@@ -155,7 +155,7 @@ export function HealthLockerApp() {
     return (
       <main className="main-content flex-1 py-16">
         <div className="rounded-[28px] border border-[#e4e1d8] bg-[#f4f2ec] p-10 text-center text-sm text-[#4f6459]">
-          Loading CareBridge Health DigiLocker…
+          Loading CareVault Health DigiLocker…
         </div>
       </main>
     );

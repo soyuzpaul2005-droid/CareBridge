@@ -1,4 +1,4 @@
-# CareBridge
+# CareVault
 
 A continuity-of-care patient record that travels with patients across Kolkata
 hospitals (SSKM, NRS, Calcutta Medical College, private clinics). Hackathon build.
@@ -29,7 +29,7 @@ nothing is simulated in the browser.
 | 05 Guide | How it works (FAQ), then the footer |
 
 Styles: `src/app/everwell.css` is the Everwell stylesheet (plain CSS) with the
-CareBridge additions at the end. `src/app/globals.css` maps Tailwind's teal and
+CareVault additions at the end. `src/app/globals.css` maps Tailwind's teal and
 slate scales onto the Everwell palette, so the components written in Tailwind
 take the same look; amber and red stay Tailwind's, for clinical alerts.
 
@@ -161,7 +161,7 @@ Anthropic, so use test documents only.
 | `src/lib/speech.ts` | Types for the browser's speech recognition |
 | `src/components/` | Dashboard (the five sections), header, consent card, session toolbar and delete dialog, visit reason, briefing, visit form (`visit/` holds its voice, photo and clash-check parts) |
 | `src/components/home/` | Everwell sections: hero, memory cards, visit timeline, guide (FAQ), footer |
-| `src/app/everwell.css` | The Everwell stylesheet, plus CareBridge additions |
+| `src/app/everwell.css` | The Everwell stylesheet, plus CareVault additions |
 | `docs/everwell-api-contract.md` | The Everwell backend contract, mapped to these routes |
 | `test_geniffy.py` | Geniffy SDK smoke test (save, wait, briefing, forget). Needs `pip install geniffy`; reads the key from `.env.local` |
 | `.agents/mcp_config.example.json` | Geniffy MCP server config for coding agents (Path 2). Copy to `.agents/mcp_config.json`, which is git-ignored |

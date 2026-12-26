@@ -1,4 +1,4 @@
-"""Shared MongoDB Atlas client and database accessor for CareBridge."""
+"""Shared MongoDB Atlas client and database accessor for CareVault."""
 
 import os
 from pathlib import Path
@@ -32,7 +32,7 @@ def get_client() -> MongoClient:
 
 
 def get_db(db_name: str = DEFAULT_DB_NAME) -> Database:
-    """Return the CareBridge MongoDB database reusing the shared client."""
+    """Return the CareVault MongoDB database reusing the shared client."""
     return get_client()[db_name]
 
 

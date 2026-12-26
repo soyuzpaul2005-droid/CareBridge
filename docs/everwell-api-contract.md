@@ -1,4 +1,4 @@
-# Everwell API contract, and where it lives in CareBridge
+# Everwell API contract, and where it lives in CareVault
 
 This is the backend contract from the Everwell frontend
 ([everwell-hospital-buildathon](https://github.com/soyuzpaul2005-droid/everwell-hospital-buildathon),
@@ -9,7 +9,7 @@ After the merge there is no separate backend: the Everwell design runs inside
 this Next.js app, and every call goes to the routes in `src/app/api/`. Nothing
 falls back to demo data in the browser.
 
-| Everwell contract | CareBridge route | Notes |
+| Everwell contract | CareVault route | Notes |
 | --- | --- | --- |
 | `GET /api/health` | `GET /api/health` | Also reports the live backend: `{ status, backend }` |
 | `POST /api/briefing` | `POST /api/patients/:id/briefing` | Needs consent; `proposed` is split into `proposedMedicines` and `proposedTests` |
@@ -25,7 +25,7 @@ The original contract follows, unchanged.
 
 ---
 
-# Backend Workspace & CareBridge API Contract
+# Backend Workspace & CareVault API Contract
 
 Develop the backend inside this `backend/` folder on your branch (for example `feat/backend`) so it merges cleanly with `frontend/`.
 

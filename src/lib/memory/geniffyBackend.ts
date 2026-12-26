@@ -21,7 +21,7 @@ function unavailable(err: unknown): never {
 }
 
 export function createGeniffyBackend(apiKey: string): MemoryBackend {
-  const client = new Geniffy({ apiKey, integration: "carebridge/0.1.0" });
+  const client = new Geniffy({ apiKey, integration: "carevault/0.1.0" });
 
   return {
     kind: "geniffy",
@@ -37,7 +37,7 @@ export function createGeniffyBackend(apiKey: string): MemoryBackend {
 
     async writeFile(space, path, text, kind) {
       try {
-        await client.space(space).files.put(path, text, { labels: { app: "carebridge", kind } });
+        await client.space(space).files.put(path, text, { labels: { app: "carevault", kind } });
       } catch (err) {
         unavailable(err);
       }

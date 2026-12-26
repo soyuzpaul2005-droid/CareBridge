@@ -1,4 +1,4 @@
-// Typed browser client for the CareBridge API routes. Mirrors src/lib/geniffy.ts,
+// Typed browser client for the CareVault API routes. Mirrors src/lib/geniffy.ts,
 // which only runs on the server.
 
 import type { CareBridgeErrorCode, ErrorBody, ErrorIssue } from "./errors";
@@ -46,7 +46,7 @@ async function call<T>(path: string, init?: { method?: string; body?: unknown })
       cache: "no-store",
     });
   } catch {
-    throw new ApiError("network", "Could not reach the CareBridge server.", 0);
+    throw new ApiError("network", "Could not reach the CareVault server.", 0);
   }
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {

@@ -27,7 +27,7 @@ export function Header() {
   return (
     <header className="site-header">
       <div className="site-header-inner">
-        <a href="#overview" className="brand" aria-label={t("homeLink")}>
+        <Link href="/#overview" className="brand" aria-label={t("homeLink")}>
           <span className="brand-mark" aria-hidden="true">
             <Plus size={20} strokeWidth={2.5} />
           </span>
@@ -36,7 +36,7 @@ export function Header() {
             <span className="brand-name">{t("appName")}</span>
             <span className="brand-sub">{t("brandSub")}</span>
           </span>
-        </a>
+        </Link>
 
         <nav className="site-nav" aria-label={t("navPrimary")}>
           {NAV.map(({ href, key }) => (

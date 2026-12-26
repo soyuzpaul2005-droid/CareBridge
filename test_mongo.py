@@ -18,7 +18,7 @@ def main() -> int:
         collection = db["smoke_test"]
 
         test_doc = {
-            "app": "carebridge",
+            "app": "carevault",
             "check": "mongo_smoke_test",
             "created_at": datetime.now(timezone.utc).isoformat(),
         }

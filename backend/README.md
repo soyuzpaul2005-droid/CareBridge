@@ -1,4 +1,4 @@
-# Backend Workspace & CareBridge API Contract
+# Backend Workspace & CareVault API Contract
 
 Develop the backend inside this `backend/` folder on your branch (for example `feat/backend`) so it merges cleanly with `frontend/`.
 

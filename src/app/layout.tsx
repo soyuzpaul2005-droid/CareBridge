@@ -33,7 +33,7 @@ const notoBengali = Noto_Sans_Bengali({
 });
 
 export const metadata: Metadata = {
-  title: "CareBridge — Continuity of Care Patient Passport",
+  title: "CareVault — Continuity of Care Patient Passport",
   description: "A patient record that travels with patients across Kolkata hospitals.",
 };
 

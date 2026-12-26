@@ -574,8 +574,8 @@ export function renderSummary(record: PatientRecord): string {
     p.bloodGroup ? `blood group ${p.bloodGroup}` : "",
   ].filter(Boolean);
   const lines: string[] = [
-    `# ${p.name} (CareBridge ID ${p.id})`,
-    profileBits.length ? `${p.name} is ${profileBits.join(", ")}.` : `${p.name} is a CareBridge patient.`,
+    `# ${p.name} (CareVault ID ${p.id})`,
+    profileBits.length ? `${p.name} is ${profileBits.join(", ")}.` : `${p.name} is a CareVault patient.`,
     "",
     "## Allergies",
   ];
