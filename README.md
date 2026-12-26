@@ -243,6 +243,27 @@ Limits of this build:
 4. On the DigiLocker page open **WhatsApp Vault**, press **Create my private
    vault**, then **Link my phone**, and send the code from that phone.
 
+### Test with Kapso's free number
+
+[Kapso's test number](https://docs.kapso.ai/docs/how-to/whatsapp/use-sandbox-for-testing)
+needs no Meta business portfolio and no card. It is for testing only: it answers
+just the phones that are added in the Kapso project, and photos are not read.
+
+1. Create a project on [kapso.com](https://app.kapso.ai/users/sign_up).
+2. Under **WhatsApp**, **Sandbox**, add the phone's number and send the code it
+   shows from that phone. Do the same for every other test phone.
+3. Under **Integrations**, **API keys**, create a key. Set `KAPSO_API_KEY` to it
+   and deploy.
+4. Open **WhatsApp Vault** once. The website then tells Kapso where to send
+   messages, and shows the number only if the key works.
+5. Link the phone as in step 4 above.
+
+Kapso signs its calls with a secret that the website makes from the key. Calls
+that are not signed with it are refused with a 403
+([route.ts](src/app/api/webhooks/kapso/route.ts), [kapso.ts](src/lib/whatsapp/kapso.ts)).
+Each reply uses a little of the project's
+[credit](https://docs.kapso.ai/docs/whatsapp/meta-message-billing#sandbox-service-messages).
+
 ### Test with 360dialog's free number
 
 [360dialog's test number](https://docs.360dialog.com/docs/get-started/sandbox)
@@ -285,6 +306,8 @@ Calls are refused with a 403 unless `X-Twilio-Signature` matches
 
 | Method & path | Does |
 | --- | --- |
+| `POST /api/webhooks/kapso` | Incoming messages through Kapso's test number |
+| `POST /api/webhooks/d360` | Incoming messages through 360dialog's test number |
 | `POST /api/webhooks/twilio` | Incoming messages through Twilio |
 | `GET` / `POST /api/webhooks/whatsapp` | Meta's setup check / incoming messages |
 | `GET /api/whatsapp/status` | Linked phone, PIN setting, photos to review and WhatsApp audit entries of one patient |
