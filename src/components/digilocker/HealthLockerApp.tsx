@@ -6,6 +6,7 @@ import {
   Activity,
   AlertTriangle,
   ArrowUpRight,
+  Braces,
   CheckCircle2,
   ClipboardList,
   Cloud,
@@ -57,8 +58,10 @@ import type {
   VerifiedAllergy,
 } from "@/lib/digilocker/types";
 import { useI18n } from "../LanguageProvider";
+import { MedicineButton } from "../medicine/MedicineDrawer";
 import { AddProfileModal } from "./AddProfileModal";
 import { AddRecordModal } from "./AddRecordModal";
+import { DeveloperModal } from "./DeveloperModal";
 import { PillScheduleCard } from "./PillScheduleCard";
 import { ShareQrModal } from "./ShareQrModal";
 import { UploadOcrModal } from "./UploadOcrModal";
@@ -83,6 +86,7 @@ export function HealthLockerApp() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [addProfileOpen, setAddProfileOpen] = useState(false);
   const [addRecordOpen, setAddRecordOpen] = useState(false);
+  const [developerOpen, setDeveloperOpen] = useState(false);
   const [switchVaultInput, setSwitchVaultInput] = useState("");
   const [syncState, setSyncState] = useState<"syncing" | "mongo" | "local">("syncing");
   const [toast, setToast] = useState<string | null>(null);
@@ -446,6 +450,15 @@ export function HealthLockerApp() {
             >
               <QrCode className="size-4" aria-hidden />
               {lang === "bn" ? "ডাক্তারকে দেখান (QR)" : "Share with Doctor (QR)"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDeveloperOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#d3cfc3] bg-white px-4 py-2 text-xs font-semibold text-[#183428] hover:bg-[#efece4]"
+            >
+              <Braces className="size-4" aria-hidden />
+              {lang === "bn" ? "MCP টুল" : "MCP Tools"}
             </button>
 
             <button
@@ -831,7 +844,7 @@ export function HealthLockerApp() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong className="text-sm font-bold text-[#183428]">
-                      {m.brandName}{" "}
+                      <MedicineButton medicine={m}>{m.brandName}</MedicineButton>{" "}
                       <span className="font-normal text-[#5b6d63]">({m.genericName})</span>
                     </strong>
                     <div className="flex items-center gap-2">
@@ -1020,6 +1033,8 @@ export function HealthLockerApp() {
         onClose={() => setQrOpen(false)}
         onGenerateToken={handleGenerateShareToken}
       />
+
+      <DeveloperModal open={developerOpen} onClose={() => setDeveloperOpen(false)} />
 
       <UploadOcrModal
         open={uploadOpen}

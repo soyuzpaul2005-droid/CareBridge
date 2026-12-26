@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { LoaderCircle, PencilLine, Pill, Square } from "lucide-react";
+import { MedicineButton } from "@/components/medicine/MedicineDrawer";
 import { getHospital } from "@/data/hospitals";
 import { formatDate, localize } from "@/lib/i18n";
 import type { Correction } from "@/lib/schemas";
@@ -53,7 +54,9 @@ function MedicineItem({ medicine, onCorrect }: { medicine: MedicineRecord; onCor
   return (
     <li className="rounded-lg border border-slate-200 p-2.5">
       <p className="text-slate-900">
-        <span className="font-semibold">{medicine.name}</span> <span className="font-semibold text-teal-800">{medicine.dose}</span>
+        <span className="font-semibold">
+          <MedicineButton medicine={{ genericName: medicine.name, dose: medicine.dose }}>{medicine.name}</MedicineButton>
+        </span> <span className="font-semibold text-teal-800">{medicine.dose}</span>
       </p>
       <p className="text-sm text-slate-600">
         {medicine.frequency && `${medicine.frequency} · `}

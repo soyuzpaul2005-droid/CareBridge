@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Moon, Square, Sun, Sunrise, Volume2 } from "lucide-react";
+import { MedicineButton } from "@/components/medicine/MedicineDrawer";
 import type { LivingHealthStatus, MedicationEntry, MedicationTiming } from "@/lib/digilocker/types";
 
 interface PillScheduleCardProps {
@@ -138,7 +139,9 @@ export function PillScheduleCard({ healthStatus, lang, onVoicePlayed }: PillSche
       className="flex flex-col gap-0.5 rounded-2xl border border-[#e4e1d8] bg-white px-3.5 py-2.5"
     >
       <div className="flex items-center justify-between gap-2">
-        <strong className="text-sm font-bold text-[#183428]">{med.brandName}</strong>
+        <strong className="text-sm font-bold text-[#183428]">
+          <MedicineButton medicine={med}>{med.brandName}</MedicineButton>
+        </strong>
         <span className="rounded-full bg-[#f4f2ec] px-2.5 py-0.5 text-[11px] font-semibold text-[#364f42]">
           {med.dose}
         </span>

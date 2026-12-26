@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { MedicineButton } from "@/components/medicine/MedicineDrawer";
 import { FlaskConical, Globe, History, LockKeyhole, Pill, ShieldAlert, Trash2 } from "lucide-react";
 import { getHospital } from "@/data/hospitals";
 import { formatNumber, LANGUAGES, localize } from "@/lib/i18n";
@@ -113,7 +114,10 @@ export function MemoryCards({
             <ul className="memory-mini-list">
               {passport.activeMedicines.map((m) => (
                 <li key={m.id}>
-                  <strong>{m.name}</strong> · {[m.dose, m.frequency].filter(Boolean).join(" ")}
+                  <strong>
+                    <MedicineButton medicine={{ genericName: m.name, dose: m.dose }}>{m.name}</MedicineButton>
+                  </strong>{" "}
+                  · {[m.dose, m.frequency].filter(Boolean).join(" ")}
                 </li>
               ))}
             </ul>

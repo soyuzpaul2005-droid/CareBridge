@@ -6,6 +6,7 @@ import { DemoControlProvider } from "@/components/DemoControl";
 import { Header } from "@/components/Header";
 import { SiteFooter } from "@/components/home/SiteFooter";
 import { LanguageProvider } from "@/components/LanguageProvider";
+import { MedicineDrawerProvider } from "@/components/medicine/MedicineDrawer";
 import { SmoothScroll } from "@/components/SmoothScroll";
 import "./globals.css";
 import "./everwell.css";
@@ -45,8 +46,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <AuthProvider>
             <DemoControlProvider>
               <SmoothScroll />
-              <Header />
-              {children}
+              <MedicineDrawerProvider>
+                <Header />
+                {children}
+              </MedicineDrawerProvider>
               <SiteFooter />
               <AccountDialog />
             </DemoControlProvider>

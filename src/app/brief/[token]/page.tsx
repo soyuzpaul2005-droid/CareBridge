@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
+import { MedicineButton } from "@/components/medicine/MedicineDrawer";
 import { isRecentDuplicateLab, runSafetyChecks } from "@/lib/digilocker/safetyEngine";
 import { appendAudit, fetchRemoteBrief, loadVault, saveVault } from "@/lib/digilocker/store";
 import type { DigiLockerPatientProfile } from "@/lib/digilocker/types";
@@ -297,7 +298,9 @@ function DoctorBriefContent() {
               {hs.activeMedications.map((m) => (
                 <li key={m.id} className="rounded-xl border border-[#e4e1d8] bg-[#faf8f3] p-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <strong className="font-bold text-[#183428]">{m.brandName}</strong>
+                    <strong className="font-bold text-[#183428]">
+                      <MedicineButton medicine={m}>{m.brandName}</MedicineButton>
+                    </strong>
                     <span className="rounded-full bg-[#e3f26f] px-2 py-0.5 text-[10px] font-bold text-[#183428]">
                       {m.dose}
                     </span>
