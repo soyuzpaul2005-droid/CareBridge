@@ -214,15 +214,14 @@ All of it works in English and Bengali.
 
 Limits of this build:
 
-- **The website has no sign-in.** Whoever has a vault id can open that vault, and
-  every visitor shares the sample vault. A real phone therefore cannot be linked
-  to the sample vault; **Create my private vault** makes a copy first. Use test
-  data only.
+- Visitors who are not signed in all share the sample vault, so a real phone
+  cannot be linked to it. A vault made with **Create my private vault** opens for
+  anyone who has its id. Only an account's vault is private. Use test data only.
 - Photos sent to a real number are read only when `ANTHROPIC_API_KEY` is set.
   Without it the agent says so and saves nothing. The simulator saves a sample
   and says that it is one.
-- The secure page shows the details read from the paper. The photo itself is not
-  kept.
+- The secure page shows the original photo or PDF only for reports added in an
+  account. Photos sent over WhatsApp are read, but not kept.
 - Without MongoDB, linked phones, PINs, links and WhatsApp audit entries live in
   server memory and are lost on restart.
 
@@ -244,11 +243,32 @@ Limits of this build:
 4. On the DigiLocker page open **WhatsApp Vault**, press **Create my private
    vault**, then **Link my phone**, and send the code from that phone.
 
-### Test with Twilio instead of Meta
+### Test with 360dialog's free number
 
-[Twilio's WhatsApp test number](https://www.twilio.com/docs/whatsapp/sandbox)
-works without a Meta business portfolio. It is for testing only: each phone has
-to join first and again after three days, and a trial account has 100 messages.
+[360dialog's test number](https://docs.360dialog.com/docs/get-started/sandbox)
+needs no account and no Meta business portfolio. It is for testing only: a key
+answers just the phone that asked for it, sends up to 25 messages, and cannot
+fetch photos.
+
+1. In WhatsApp, send `START` to +55 11 4673 3492. The answer holds an API key.
+2. Set `D360_API_KEY` to it and deploy. For more test phones, add each phone's
+   key after a comma.
+3. Open **WhatsApp Vault** once. The website then tells 360dialog where to send
+   messages, and shows the number only if a key works.
+4. Link the phone as in step 4 above.
+
+360dialog does not sign its calls, so the address it is given holds a secret made
+from the key. Calls without it are refused with a 403
+([route.ts](src/app/api/webhooks/d360/route.ts), [d360.ts](src/lib/whatsapp/d360.ts)).
+
+### Use Twilio instead of Meta
+
+Twilio needs no Meta business portfolio for its
+[test number](https://www.twilio.com/docs/whatsapp/sandbox), but the account has
+to be upgraded first. A
+[free trial](https://www.twilio.com/docs/usage/trials#trial-restrictions) only
+sends Twilio's own templates: messages arrive here, and the replies are refused
+with error 21654. Each phone has to join first and again after three days.
 
 1. In the Twilio Console open **Send a WhatsApp message** and send the `join`
    code from your phone.

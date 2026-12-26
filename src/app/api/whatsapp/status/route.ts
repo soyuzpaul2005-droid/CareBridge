@@ -1,4 +1,5 @@
-import { answerJson, ownerFrom, queryOf } from "@/lib/whatsapp/http";
+import { connectD360, D360_NUMBER } from "@/lib/whatsapp/d360";
+import { answerJson, ownerFrom, queryOf, siteUrl } from "@/lib/whatsapp/http";
 import { metaSettings } from "@/lib/whatsapp/meta";
 import { twilioJoinText, twilioSettings } from "@/lib/whatsapp/twilio";
 import { vaultActivity } from "@/lib/whatsapp/vault";
@@ -9,14 +10,17 @@ export async function GET(request: Request) {
   const query = queryOf(request);
   return answerJson("status", async () => {
     const owner = await ownerFrom({}, query);
-    const { number, appSecret, accessToken, phoneNumberId } = metaSettings();
+    const meta = metaSettings();
     const twilio = twilioSettings();
-    const metaNumber = number && appSecret && accessToken && phoneNumberId ? number : null;
+    const metaNumber = meta.number && meta.appSecret && meta.accessToken && meta.phoneNumberId ? meta.number : null;
+    const d360Number = !metaNumber && (await connectD360(siteUrl(request))) ? D360_NUMBER : null;
     const twilioNumber = twilio.number && twilio.accountSid && twilio.authToken ? twilio.number : null;
+    const number = metaNumber ?? d360Number ?? twilioNumber;
     return {
       /** The number patients write to, once real WhatsApp is set up on this server. */
-      number: metaNumber ?? twilioNumber,
-      joinText: (!metaNumber && twilioNumber && twilioJoinText()) || null,
+      number,
+      joinText: (number && number === twilioNumber && twilioJoinText()) || null,
+      isLimitedTest: number !== null && number === d360Number,
       ...(await vaultActivity(owner)),
     };
   });

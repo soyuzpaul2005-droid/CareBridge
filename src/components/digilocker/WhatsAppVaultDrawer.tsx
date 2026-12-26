@@ -28,6 +28,10 @@ const TEXT = {
     en: "This website has no WhatsApp number yet, so this button is off. The simulator runs the same agent.",
     bn: "এই ওয়েবসাইটের এখনও কোনো WhatsApp নম্বর নেই, তাই বোতামটি বন্ধ। সিমুলেটরে একই এজেন্ট চলে।",
   },
+  limitedTest: {
+    en: "This is a test number. It only answers phones that the site owner has set up.",
+    bn: "এটি একটি পরীক্ষামূলক নম্বর। সাইটের মালিক যে ফোনগুলো চালু করেছেন, শুধু সেগুলোরই উত্তর দেয়।",
+  },
   link: { en: "Link my phone", bn: "আমার ফোন যুক্ত করুন" },
   unlink: { en: "Unlink", bn: "সংযোগ বন্ধ করুন" },
   sampleVault: {
@@ -336,6 +340,7 @@ function ConnectCard({
           </button>
         )}
         {status && !number && <p className="mt-2 text-sm text-[#4f6459]">{TEXT.notConnected[lang]}</p>}
+        {status?.isLimitedTest && <p className="mt-2 text-sm text-[#4f6459]">{TEXT.limitedTest[lang]}</p>}
       </div>
 
       {link && (

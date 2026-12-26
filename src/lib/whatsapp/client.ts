@@ -12,6 +12,8 @@ export interface WhatsAppStatus extends VaultActivity {
   number: string | null;
   /** What a new phone must send to a test number first. */
   joinText: string | null;
+  /** A test number that only answers phones whose key is on the server. */
+  isLimitedTest: boolean;
 }
 
 export interface SimulatedMessage {

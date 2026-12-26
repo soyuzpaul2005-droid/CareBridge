@@ -43,7 +43,7 @@ export async function POST(request: Request) {
 
   const baseUrl = siteUrl(request);
   let failed = false;
-  for (const incoming of incomingMessages(body)) {
+  for (const incoming of incomingMessages(body, metaSettings().phoneNumberId)) {
     try {
       const isNew = await answered.insert({ _id: incoming.id, expiresAt: new Date(Date.now() + REPEAT_MS) });
       if (!isNew) continue;

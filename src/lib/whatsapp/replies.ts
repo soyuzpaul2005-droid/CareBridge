@@ -73,6 +73,10 @@ export const REPLY = {
     en: "I can read text messages and photos (JPG, PNG or WebP, up to 5 MB). Please send a photo of the page.",
     bn: "আমি লেখা ও ছবি (JPG, PNG বা WebP, ৫ MB পর্যন্ত) পড়তে পারি। পাতাটির ছবি পাঠান।",
   },
+  noPhotosHere: {
+    en: "This test number can only read text, so nothing was saved. Please add the paper on the CareVault website.",
+    bn: "এই পরীক্ষামূলক নম্বরে শুধু লেখা পড়া যায়, তাই কিছু জমা হয়নি। কাগজটি CareVault ওয়েবসাইটে যোগ করুন।",
+  },
   readingPhoto: { en: "Got your photo. Reading it now…", bn: "ছবি পেয়েছি। পড়া হচ্ছে…" },
   failed: {
     en: "Something went wrong on our side. Please try again in a minute.",

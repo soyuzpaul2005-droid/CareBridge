@@ -41,6 +41,7 @@ const webhookBody = z.object({
             metadata: z.object({ phone_number_id: z.string() }).optional(),
             // Checked one by one below, so one unknown kind does not lose the others.
             messages: z.array(z.unknown()).optional(),
+            statuses: z.array(z.unknown()).optional(),
           }),
         }),
       ),
@@ -58,11 +59,13 @@ const message = z.object({
   image: z.object({ id: z.string().regex(/^[\w-]+$/) }).optional(),
 });
 
-/** The messages in a webhook call to our number. Delivery receipts and other events are left out. */
-export function incomingMessages(body: unknown): IncomingMessage[] {
+/**
+ * The messages in a webhook call. Delivery receipts and other events are left out.
+ * @param phoneNumberId Leaves out messages to any other number on the same Meta app.
+ */
+export function incomingMessages(body: unknown, phoneNumberId?: string): IncomingMessage[] {
   const parsed = webhookBody.safeParse(body);
   if (!parsed.success) return [];
-  const { phoneNumberId } = metaSettings();
   return parsed.data.entry
     .flatMap((e) => e.changes)
     .filter((c) => c.field === "messages" && (!phoneNumberId || c.value.metadata?.phone_number_id === phoneNumberId))
@@ -84,6 +87,24 @@ export function incomingMessages(body: unknown): IncomingMessage[] {
               : { kind: "other" },
         },
       ];
+    });
+}
+
+const deliveryReport = z.object({
+  status: z.string().regex(/^[a-z_]{1,20}$/),
+  errors: z.array(z.object({ code: z.number() })).optional(),
+});
+
+/** What became of our own messages: "delivered", or "failed" with Meta's error number. */
+export function deliveryReports(body: unknown): { status: string; error?: number }[] {
+  const parsed = webhookBody.safeParse(body);
+  if (!parsed.success) return [];
+  return parsed.data.entry
+    .flatMap((e) => e.changes)
+    .flatMap((c) => c.value.statuses ?? [])
+    .flatMap((raw) => {
+      const s = deliveryReport.safeParse(raw);
+      return s.success ? [{ status: s.data.status, error: s.data.errors?.[0]?.code }] : [];
     });
 }
 
