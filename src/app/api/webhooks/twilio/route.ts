@@ -1,0 +1,56 @@
+import { after } from "next/server";
+import { answerText, receivePhoto, refuse } from "@/lib/whatsapp/agent";
+import { chatWith } from "@/lib/whatsapp/chat";
+import { logFailure, siteUrl } from "@/lib/whatsapp/http";
+import { REPLY } from "@/lib/whatsapp/replies";
+import { isSignedByTwilio } from "@/lib/whatsapp/security";
+import { store } from "@/lib/whatsapp/store";
+import { downloadTwilioPhoto, sendTwilioText, twilioMessage, twilioSettings, twiml } from "@/lib/whatsapp/twilio";
+
+/** Reading a photo can take most of a minute. */
+export const maxDuration = 60;
+
+const answered = store("whatsapp_seen_messages");
+const REPEAT_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * POST /api/webhooks/twilio: WhatsApp messages that arrive through Twilio.
+ * Nothing in the call is trusted until Twilio's signature is checked.
+ */
+export async function POST(request: Request) {
+  const params = new URLSearchParams(await request.text());
+  const baseUrl = siteUrl(request);
+  const { pathname, search } = new URL(request.url);
+  const signature = request.headers.get("x-twilio-signature");
+  if (!isSignedByTwilio(`${baseUrl}${pathname}${search}`, params, signature, twilioSettings().authToken)) {
+    return new Response("Invalid signature", { status: 403 });
+  }
+
+  const incoming = twilioMessage(params);
+  if (!incoming) return twiml();
+  const { sender, content } = incoming;
+
+  try {
+    const isNew = await answered.insert({ _id: `twilio/${incoming.id}`, expiresAt: new Date(Date.now() + REPEAT_MS) });
+    if (!isNew) return twiml();
+
+    const chat = await chatWith(sender, baseUrl);
+    if (content.kind === "text") return twiml((await answerText(chat, content.text)).text);
+    if (!chat.owner) return twiml((await refuse(chat)).text); // Before any photo is downloaded.
+    if (content.kind === "other") return twiml(REPLY.photoOnly[chat.lang]);
+
+    after(async () => {
+      try {
+        const photo = await downloadTwilioPhoto(content.mediaUrl);
+        await sendTwilioText(sender, photo ? (await receivePhoto(chat, photo)).text : REPLY.photoOnly[chat.lang]);
+      } catch (err) {
+        logFailure("twilio photo", err);
+        await sendTwilioText(sender, REPLY.failed[chat.lang]).catch((e) => logFailure("twilio reply", e));
+      }
+    });
+    return twiml(REPLY.readingPhoto[chat.lang]);
+  } catch (err) {
+    logFailure("twilio webhook", err);
+    return twiml(REPLY.failed.en);
+  }
+}

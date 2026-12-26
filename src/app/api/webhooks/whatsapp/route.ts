@@ -1,11 +1,11 @@
 import { after } from "next/server";
-import { answerText, receivePhoto, refuse, type Chat } from "@/lib/whatsapp/agent";
+import { answerText, receivePhoto, refuse } from "@/lib/whatsapp/agent";
+import { chatWith } from "@/lib/whatsapp/chat";
 import { logFailure, siteUrl } from "@/lib/whatsapp/http";
 import { downloadPhoto, incomingMessages, metaSettings, sendText, type IncomingMessage } from "@/lib/whatsapp/meta";
 import { REPLY } from "@/lib/whatsapp/replies";
-import { isSameSecret, isSignedByMeta, maskSender } from "@/lib/whatsapp/security";
+import { isSameSecret, isSignedByMeta } from "@/lib/whatsapp/security";
 import { store } from "@/lib/whatsapp/store";
-import { checkSender } from "@/lib/whatsapp/vault";
 
 /** Reading a photo can take most of a minute. */
 export const maxDuration = 60;
@@ -68,20 +68,7 @@ export async function POST(request: Request) {
 }
 
 async function answer({ sender, content }: IncomingMessage, baseUrl: string): Promise<void> {
-  const known = await checkSender(sender);
-  const maskedSender = maskSender(sender.phone ?? sender.userId ?? "");
-  const chat: Chat = {
-    id: `wa/${known.status === "linked" ? known.ownerPhoneHash : maskedSender}`,
-    who: "WhatsApp",
-    maskedSender,
-    owner: known.status === "linked" ? known.owner : null,
-    ownerPhoneHash: known.status === "linked" ? known.ownerPhoneHash : undefined,
-    refusedFor: known.status === "mismatch" ? known.owner : undefined,
-    sender,
-    lang: known.status === "linked" ? known.lang : "en",
-    baseUrl,
-  };
-
+  const chat = await chatWith(sender, baseUrl);
   if (content.kind === "text") return sendText(sender, (await answerText(chat, content.text)).text);
   if (!chat.owner) return sendText(sender, (await refuse(chat)).text); // Before any photo is downloaded.
   if (content.kind === "other") return sendText(sender, REPLY.photoOnly[chat.lang]);

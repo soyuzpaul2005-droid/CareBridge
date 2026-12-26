@@ -26,6 +26,18 @@ export function isSignedByMeta(rawBody: Buffer, header: string | null, appSecret
   return sameBytes(Buffer.from(given, "hex"), createHmac("sha256", appSecret).update(rawBody).digest());
 }
 
+/**
+ * Checks Twilio's X-Twilio-Signature: an HMAC-SHA1 of the webhook's address
+ * followed by every form field, sorted by name, keyed with the auth token.
+ * Always false when no token is set.
+ */
+export function isSignedByTwilio(url: string, params: URLSearchParams, header: string | null, authToken: string | undefined): boolean {
+  if (!authToken || !header) return false;
+  const fields = [...params].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const signed = url + fields.map(([name, value]) => name + value).join("");
+  return sameBytes(Buffer.from(header, "base64"), createHmac("sha1", authToken).update(signed, "utf8").digest());
+}
+
 /** Compares the verify token of the webhook setup call without leaking how much of it matched. */
 export function isSameSecret(given: string | null, expected: string | undefined): boolean {
   if (!given || !expected) return false;

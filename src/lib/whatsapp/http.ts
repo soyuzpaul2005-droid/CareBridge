@@ -6,7 +6,7 @@ import { CareBridgeError, type ErrorBody } from "@/lib/errors";
 /** Says what failed without the message, which can hold a phone number, a name or report text. */
 export function logFailure(where: string, err: unknown): void {
   const { name, code } = (err ?? {}) as { name?: string; code?: string | number };
-  const ours = err instanceof Error && /^(?:Meta answered|WHATSAPP_|Photo download)/.test(err.message);
+  const ours = err instanceof Error && /^(?:Meta answered|Twilio answered|WHATSAPP_|TWILIO_|Photo download)/.test(err.message);
   console.error(`[whatsapp] ${where} failed:`, ours ? err.message : [name ?? "Error", code].filter(Boolean).join(" "));
 }
 

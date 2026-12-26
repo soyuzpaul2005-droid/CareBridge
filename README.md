@@ -220,10 +220,28 @@ Limits of this build:
 4. On the DigiLocker page open **WhatsApp Vault**, press **Create my private
    vault**, then **Link my phone**, and send the code from that phone.
 
+### Test with Twilio instead of Meta
+
+[Twilio's WhatsApp test number](https://www.twilio.com/docs/whatsapp/sandbox)
+works without a Meta business portfolio. It is for testing only: each phone has
+to join first and again after three days, and a trial account has 100 messages.
+
+1. In the Twilio Console open **Send a WhatsApp message** and send the `join`
+   code from your phone.
+2. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_WHATSAPP_NUMBER`
+   (Twilio's number, digits only), and deploy.
+3. Under **Receive a message**, set the webhook to
+   `https://<your site>/api/webhooks/twilio` with the method **POST**.
+4. Link the phone as in step 4 above.
+
+Calls are refused with a 403 unless `X-Twilio-Signature` matches
+([route.ts](src/app/api/webhooks/twilio/route.ts)).
+
 ### Routes
 
 | Method & path | Does |
 | --- | --- |
+| `POST /api/webhooks/twilio` | Incoming messages through Twilio |
 | `GET` / `POST /api/webhooks/whatsapp` | Meta's setup check / incoming messages |
 | `GET /api/whatsapp/status` | Linked phone, PIN setting, photos to review and WhatsApp audit entries of one patient |
 | `POST` / `DELETE /api/whatsapp/link` | Make a one-time code / unlink the phone |
