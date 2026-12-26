@@ -12,14 +12,15 @@ interface HospitalContextProps {
   hospitalId: HospitalId;
   onHospitalChange: (id: HospitalId) => void;
   clock: DemoClock | null;
-  onMoveClock: (date: IsoDate) => void;
+  /** Demo only. Without it, the real date is shown. */
+  onMoveClock?: (date: IsoDate) => void;
   busy: boolean;
 }
 
 const WEEK_STEPS = [1, 2, 4];
 
 /** Pick a date, then confirm: typing into a date field changes it one part at a time. */
-function DateJump({ clock, busy, onMoveClock }: Pick<HospitalContextProps, "busy" | "onMoveClock"> & { clock: DemoClock }) {
+function DateJump({ clock, busy, onMoveClock }: Pick<HospitalContextProps, "busy"> & { clock: DemoClock; onMoveClock: (date: IsoDate) => void }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(clock.today);
   const valid = draft > clock.today && draft <= clock.maxDate;
@@ -69,9 +70,11 @@ export function HospitalContext({ hospitalId, onHospitalChange, clock, onMoveClo
     >
       <fieldset>
         <legend id="hospital-context" className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="rounded bg-slate-900 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-white">
-            {t("demoMode")}
-          </span>
+          {onMoveClock && (
+            <span className="rounded bg-slate-900 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-white">
+              {t("demoMode")}
+            </span>
+          )}
           <span className="text-lg font-bold text-slate-900">{t("hospitalContext")}</span>
           <span className="text-sm text-slate-600">{t("hospitalContextHint")}</span>
         </legend>
@@ -132,6 +135,8 @@ export function HospitalContext({ hospitalId, onHospitalChange, clock, onMoveClo
                 ? t("simulatedAhead", { n: formatNumber(clock.offsetDays, lang) })
                 : t("realDate")}
             </p>
+            {onMoveClock && (
+              <>
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               {WEEK_STEPS.map((weeks) => {
                 const target = addDays(clock.today, weeks * 7);
@@ -151,6 +156,8 @@ export function HospitalContext({ hospitalId, onHospitalChange, clock, onMoveClo
             </div>
             <DateJump key={clock.today} clock={clock} busy={busy} onMoveClock={onMoveClock} />
             <p className="mt-2 text-xs text-slate-500">{t("clockHint")}</p>
+              </>
+            )}
           </>
         ) : (
           <p className="mt-1 text-slate-500">{t("loading")}</p>

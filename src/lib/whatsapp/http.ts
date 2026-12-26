@@ -1,6 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { requireVaultAccess } from "@/lib/accounts";
 import { CareBridgeError, type ErrorBody } from "@/lib/errors";
 
 /** Says what failed without the message, which can hold a phone number, a name or report text. */
@@ -30,10 +31,14 @@ const ownerSchema = z.object({
   patientId: z.string().min(1).max(100),
 });
 
-/** Checks what a caller sent against a schema that always includes whose vault it is about. */
-export function parseWithOwner<T extends z.ZodRawShape>(shape: T, data: unknown) {
+/**
+ * Checks what a caller sent against a schema that always includes whose vault
+ * it is about, and that the caller may use that vault.
+ */
+export async function ownerFrom<T extends z.ZodRawShape>(shape: T, data: unknown) {
   const parsed = ownerSchema.extend(shape).safeParse(data);
   if (!parsed.success) throw new CareBridgeError("invalid_request", "The request is missing something or is not valid.");
+  await requireVaultAccess((parsed.data as { vaultId: string }).vaultId);
   return parsed.data;
 }
 

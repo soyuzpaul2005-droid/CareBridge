@@ -110,6 +110,13 @@ export async function saveVaultToMongo(vault: FamilyVault): Promise<{
   return { ok: true, mongoAvailable: true };
 }
 
+export async function deleteVaultFromMongo(vaultId: string): Promise<void> {
+  const db = await ensureDigiLockerIndexes();
+  if (!db) return;
+  await db.collection<ShareDoc>(SHARES_COLLECTION).deleteMany({ vaultId });
+  await db.collection<VaultDoc>(VAULTS_COLLECTION).deleteOne({ vaultId });
+}
+
 export async function getBriefByShareTokenFromMongo(token: string): Promise<{
   status: "ok" | "expired" | "denied" | "not_found" | "unavailable";
   profile?: DigiLockerPatientProfile;

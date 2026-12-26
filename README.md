@@ -145,6 +145,30 @@ sample prescription comes back instead, so the flow can be shown. Either way
 nothing is saved until the doctor saves the visit. With a key, the photo goes to
 Anthropic, so use test documents only.
 
+## Accounts
+
+Anyone can sign up at `/account` with an email and password. A new account is
+empty: demo patients and the sample vault are only for visitors who are not
+signed in.
+
+- Each account has its own patients and its own vault. The server checks the
+  owner on every read and write ([`src/lib/accounts.ts`](src/lib/accounts.ts),
+  [`src/lib/patientsStore.ts`](src/lib/patientsStore.ts),
+  [`src/lib/whatsapp/http.ts`](src/lib/whatsapp/http.ts)). Hospital records are
+  kept in Geniffy, one memory space per patient.
+- Passwords are stored as scrypt hashes and sessions as hashes of a random
+  cookie, which lasts 14 days. Sign-in tries are limited.
+- The admin sheet lists demo patients and patients added before accounts
+  existed. It never shows records that belong to an account.
+- Photos and PDFs of reports are kept with the report. If photo reading is not
+  switched on (`ANTHROPIC_API_KEY`), people type in what the paper says. Sample
+  values are never used in an account.
+- **Delete my account** erases the account, its vault, files, WhatsApp link and
+  Geniffy memory spaces.
+
+Not there yet: confirming the email address and resetting a forgotten password.
+Both need an email service.
+
 ## WhatsApp Vault
 
 Patients add papers on the website or as a WhatsApp photo, then get any of them

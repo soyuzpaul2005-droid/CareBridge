@@ -42,6 +42,15 @@ export type DrugClassId = (typeof DRUG_CLASS_IDS)[number];
 // The patient record: what one patient's memory space holds
 // ---------------------------------------------------------------------------
 
+/** Someone who signed up. Their patients and vault are theirs alone. */
+export interface Account {
+  id: string;
+  email: string;
+  name: string;
+  phone?: string;
+  vaultId: string;
+}
+
 export interface PatientProfile {
   id: string;
   name: string;

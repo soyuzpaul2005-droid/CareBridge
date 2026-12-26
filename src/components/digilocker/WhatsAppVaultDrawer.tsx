@@ -370,6 +370,14 @@ function ConnectCard({
                   ? `এখনও কোনো ফোন যুক্ত নেই। শুধু যুক্ত ফোন থেকেই ${name}-এর রিপোর্ট চাওয়া যায়।`
                   : `No phone is linked yet. Only a linked phone can ask for ${name}'s reports.`}
               </p>
+              {status?.joinText && (
+                <p className="mt-3 rounded-xl bg-[#f4f2ec] px-3 py-2 text-sm">
+                  {lang === "bn" ? "এটি একটি পরীক্ষামূলক নম্বর। আগে সেই ফোন থেকে এটি পাঠান: " : "This is a test number. From that phone, send this first: "}
+                  <a href={chatLink(number, status.joinText)} target="_blank" rel="noopener noreferrer" className="font-mono font-semibold underline underline-offset-4">
+                    {status.joinText}
+                  </a>
+                </p>
+              )}
               <button type="button" onClick={makeCode} disabled={busy} className={`mt-3 ${SECONDARY}`}>
                 {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
                 {TEXT.link[lang]}

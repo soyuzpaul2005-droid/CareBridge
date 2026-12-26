@@ -8,6 +8,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { shrinkDocumentPhoto } from "@/lib/image";
 import type { HospitalId } from "@/lib/types";
 import { problemText, type UiProblem } from "@/lib/uiText";
+import { useAuth } from "../AuthProvider";
 import { useI18n } from "../LanguageProvider";
 
 const DOC_LABEL: Record<PrescriptionExtraction["documentType"], TranslationKey> = {
@@ -49,6 +50,7 @@ export function PhotoScan({ patientId, hospitalId, onAdd, onError }: PhotoScanPr
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ExtractionResult | null>(null);
   /** The built-in TEST DATA sample was read, not a photo. */
+  const { account } = useAuth();
   const [sample, setSample] = useState(false);
   const [problem, setProblem] = useState<UiProblem | null>(null);
 
@@ -168,6 +170,7 @@ export function PhotoScan({ patientId, hospitalId, onAdd, onError }: PhotoScanPr
           {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <FileScan className="size-5" aria-hidden />}
           {busy ? t("readingPhoto") : t("readPhoto")}
         </button>
+        {!account && (
         <button
           type="button"
           disabled={busy}
@@ -177,6 +180,7 @@ export function PhotoScan({ patientId, hospitalId, onAdd, onError }: PhotoScanPr
           <Sparkles className="size-5" aria-hidden />
           {t("photoSample")}
         </button>
+        )}
         <p className="flex items-start gap-1.5 text-xs text-slate-500">
           <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           {t("photoPrivacy")}

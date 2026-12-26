@@ -21,7 +21,7 @@ const NAV = [
  */
 export function Header() {
   const { lang, setLang, t } = useI18n();
-  const { isAdmin, openModal } = useAuth();
+  const { account, isAdmin, openModal } = useAuth();
   const demo = useDemoControl();
 
   return (
@@ -70,7 +70,7 @@ export function Header() {
             ))}
           </div>
 
-          {isAdmin && demo.available && (
+          {isAdmin && !account && demo.available && (
             <button
               type="button"
               onClick={demo.load}
@@ -89,6 +89,7 @@ export function Header() {
             </button>
           )}
 
+          {isAdmin && (
           <button
             type="button"
             onClick={openModal}
@@ -103,6 +104,17 @@ export function Header() {
             <UserRound size={15} aria-hidden />
             <span className="hidden sm:inline">{isAdmin ? "Admin" : "Login"}</span>
           </button>
+          )}
+          <Link
+            href="/account"
+            title={account?.name}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#dedad0] bg-[#f4f2ec] px-3 py-2 text-xs font-semibold text-[#183428] hover:bg-[#efece4]"
+          >
+            <UserRound size={15} aria-hidden />
+            <span className="truncate max-sm:sr-only">
+              {account ? account.name.split(" ")[0] : lang === "bn" ? "লগইন / সাইন আপ" : "Login / Sign up"}
+            </span>
+          </Link>
         </div>
       </div>
 

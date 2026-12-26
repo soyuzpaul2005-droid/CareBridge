@@ -8,6 +8,7 @@ import type {
   AdminSpreadsheetRow,
   AmendVisitResult,
   Briefing,
+  Account,
   ClashAlert,
   ConsentStatus,
   CorrectResult,
@@ -21,6 +22,14 @@ import type {
   Proposals,
   SaveVisitResult,
 } from "./types";
+
+export interface SignUpInput {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  consent: boolean;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -60,10 +69,20 @@ const patient = (id: string) => `/patients/${encodeURIComponent(id)}`;
 const query = (hospitalId: HospitalId) => `?hospitalId=${encodeURIComponent(hospitalId)}`;
 
 export const api = {
-  listPatients: (options?: { includeDemo?: boolean }) =>
-    call<{ patients: PatientSummary[]; backend: MemoryBackendKind; storage: PatientStorageKind }>(
-      options?.includeDemo ? "/patients?includeDemo=1" : "/patients",
-    ),
+  listPatients: () =>
+    call<{ patients: PatientSummary[]; backend: MemoryBackendKind; storage: PatientStorageKind }>("/patients"),
+
+  account: () => call<{ account: Account | null }>("/auth/account"),
+
+  signUp: (input: SignUpInput) => call<{ account: Account }>("/auth/account", { method: "POST", body: input }),
+
+  signIn: (input: { email: string; password: string }) =>
+    call<{ account: Account }>("/auth/account", { method: "PUT", body: input }),
+
+  signOut: () => call<{ account: null }>("/auth/account", { method: "DELETE" }),
+
+  /** Erases the account and everything in it. */
+  deleteAccount: (password: string) => call<{ account: null }>("/auth/account", { method: "DELETE", body: { password } }),
 
   adminStatus: () => call<{ role: "admin" | "customer"; authenticated: boolean }>("/auth/admin"),
 

@@ -2,6 +2,8 @@ import "server-only";
 
 import crypto from "node:crypto";
 import { DEMO_PATIENTS } from "@/data/demoPatients";
+import { currentAccount } from "./accounts";
+import { isAdminAuthenticated } from "./adminAuth";
 import { CareBridgeError } from "./errors";
 import { getMongoDb, hasMongoConfigured } from "./mongo";
 import type { PatientProfile, PatientStorageKind, PatientSummary } from "./types";
@@ -14,6 +16,8 @@ interface PatientDoc {
   bloodGroup?: string;
   photoDataUrl?: string;
   isDemo?: boolean;
+  /** The account it belongs to. Patients added before accounts existed have none. */
+  ownerId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -52,7 +56,8 @@ export function patientStorageKind(): PatientStorageKind {
   return hasMongoConfigured() ? "mongodb" : "memory";
 }
 
-export async function listAllPatients(options?: { includeDemo?: boolean }): Promise<PatientSummary[]> {
+/** Lists exactly the groups asked for. Whoever calls this decides who may see them. */
+export async function listAllPatients(want: { ownerId?: string; demo?: boolean; unowned?: boolean }): Promise<PatientSummary[]> {
   const demo = demoMap();
   const db = await getMongoDb();
   let docs: PatientDoc[];
@@ -60,7 +65,10 @@ export async function listAllPatients(options?: { includeDemo?: boolean }): Prom
   if (db) {
     docs = await db
       .collection<PatientDoc>("patients")
-      .find({}, { projection: { _id: 0 } })
+      .find(
+        want.ownerId ? { ownerId: want.ownerId } : want.unowned ? {} : { id: { $in: [...demo.keys()] } },
+        { projection: { _id: 0 } },
+      )
       .sort({ createdAt: -1 })
       .toArray();
   } else {
@@ -73,12 +81,12 @@ export async function listAllPatients(options?: { includeDemo?: boolean }): Prom
   for (const doc of docs) {
     if (demo.has(doc.id)) {
       demoOverrides.set(doc.id, doc);
-    } else {
+    } else if (doc.ownerId ? doc.ownerId === want.ownerId : want.unowned) {
       realPatients.push(toSummary({ ...doc, isDemo: false }));
     }
   }
 
-  if (!options?.includeDemo) {
+  if (!want.demo) {
     return realPatients;
   }
 
@@ -95,15 +103,23 @@ export async function listAllPatients(options?: { includeDemo?: boolean }): Prom
   return [...realPatients, ...demoPatients];
 }
 
+async function findDoc(id: string): Promise<PatientDoc | null> {
+  const db = await getMongoDb();
+  if (db) return db.collection<PatientDoc>("patients").findOne({ id }, { projection: { _id: 0 } });
+  return memoryPatients.get(id) ?? null;
+}
+
+/**
+ * A patient the caller may use, or null. Every read and write of a record goes
+ * through here: demo patients are open to all, an account's patients only to
+ * that account, and patients without an owner only to the admin.
+ */
 export async function findPatientProfile(id: string): Promise<PatientProfile | null> {
   const demo = demoMap().get(id);
-  const db = await getMongoDb();
-  let doc: PatientDoc | null = null;
-
-  if (db) {
-    doc = await db.collection<PatientDoc>("patients").findOne({ id }, { projection: { _id: 0 } });
-  } else {
-    doc = memoryPatients.get(id) ?? null;
+  const doc = await findDoc(id);
+  if (doc && !demo) {
+    const allowed = doc.ownerId ? (await currentAccount())?.id === doc.ownerId : await isAdminAuthenticated();
+    if (!allowed) return null;
   }
 
   if (doc) {
@@ -129,6 +145,7 @@ export async function findPatientProfile(id: string): Promise<PatientProfile | n
 }
 
 export async function createPatientRecord(input: {
+  ownerId: string;
   id?: string;
   name: string;
   age?: number;
@@ -143,11 +160,10 @@ export async function createPatientRecord(input: {
   if (!input.id) {
     // Retry once on rare collision.
     for (let i = 0; i < 4; i += 1) {
-      const existing = await findPatientProfile(id);
-      if (!existing) break;
+      if (!demoMap().has(id) && !(await findDoc(id))) break;
       id = generatePatientId();
     }
-  } else if (await findPatientProfile(id)) {
+  } else if (demoMap().has(id) || (await findDoc(id))) {
     throw new CareBridgeError("conflict", `A patient with ID ${id} already exists.`);
   }
 
@@ -159,6 +175,7 @@ export async function createPatientRecord(input: {
     ...(input.bloodGroup ? { bloodGroup: input.bloodGroup } : {}),
     ...(input.photoDataUrl ? { photoDataUrl: input.photoDataUrl } : {}),
     isDemo: false,
+    ownerId: input.ownerId,
     createdAt: now,
     updatedAt: now,
   };
@@ -193,6 +210,10 @@ export async function updatePatientRecord(
   const current = await findPatientProfile(id);
   if (!current) {
     throw new CareBridgeError("not_found", `No patient ${id} in the directory.`);
+  }
+
+  if (current.isDemo && !(await isAdminAuthenticated())) {
+    throw new CareBridgeError("consent_required", "Demo patients are shared by every visitor and cannot be changed.");
   }
 
   const now = new Date().toISOString();
@@ -249,9 +270,16 @@ export async function updatePatientRecord(
   } else {
     memoryPatients.set(id, {
       ...next,
+      ownerId: memoryPatients.get(id)?.ownerId,
       createdAt: memoryPatients.get(id)?.createdAt ?? now,
     });
   }
 
   return toSummary(next);
+}
+
+export async function deletePatientRecord(id: string): Promise<void> {
+  const db = await getMongoDb();
+  if (db) await db.collection<PatientDoc>("patients").deleteOne({ id });
+  else memoryPatients.delete(id);
 }

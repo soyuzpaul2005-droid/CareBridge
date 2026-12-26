@@ -146,6 +146,8 @@ export interface DocumentRecord {
   uploadedAt: string;
   /** Where it came in; the website when absent. */
   source?: "website" | "whatsapp";
+  /** The photo or PDF is kept on the server. */
+  hasFile?: boolean;
   /** True for built-in sample values that were not read from the patient's own document. */
   isSample?: boolean;
 }

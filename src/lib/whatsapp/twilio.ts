@@ -22,6 +22,9 @@ export const twilioSettings = () => ({
   number: setting(process.env.TWILIO_WHATSAPP_NUMBER?.replace(/\D/g, "")),
 });
 
+/** On Twilio's test number, a phone has to send this once before anything else. Empty once a real number is used. */
+export const twilioJoinText = () => process.env.TWILIO_JOIN_TEXT?.trim() ?? "join twilio-trial";
+
 export interface TwilioMessage {
   id: string;
   sender: WhatsAppSender;

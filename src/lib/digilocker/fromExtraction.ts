@@ -6,7 +6,7 @@ import { todayInKolkata } from "@/lib/dates";
 import type { PrescriptionExtraction } from "@/lib/extraction/schema";
 import type { DocumentRecord, ExtractedPayload, MedicationEntry, MedicationTiming } from "./types";
 
-function inferTherapeuticClass(name: string): MedicationEntry["therapeuticClass"] {
+export function inferTherapeuticClass(name: string): MedicationEntry["therapeuticClass"] {
   const n = name.toLowerCase();
   if (/aceclofenac|diclofenac|ibuprofen|naproxen|zerodol|combiflam|voveran/.test(n)) return "nsaid";
   if (/aspirin|ecosprin|clopidogrel|clopilet|ticagrelor|brilinta/.test(n)) return "antiplatelet";
@@ -37,7 +37,7 @@ function inferTiming(frequency: string): MedicationTiming[] {
   return timing;
 }
 
-function parseNumeric(val: string | null): number | undefined {
+export function parseNumeric(val: string | null): number | undefined {
   if (!val) return undefined;
   const m = val.match(/-?\d+(?:\.\d+)?/);
   return m ? Number.parseFloat(m[0]) : undefined;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Camera, Database, LockKeyhole, Plus, RotateCcw, UserPlus, UserRound } from "lucide-react";
 import { AddPatientDialog } from "./AddPatientDialog";
@@ -52,9 +53,16 @@ interface Notice {
   date?: IsoDate;
 }
 
-export function Dashboard({ patients: initialPatients }: { patients: PatientSummary[] }) {
+/** Starts afresh when someone signs in or out, so nothing on screen carries over to the next person. */
+export function Dashboard({ patients }: { patients: PatientSummary[] }) {
+  const { account, loading } = useAuth();
+  return <DashboardView key={loading ? "loading" : (account?.id ?? "guest")} patients={patients} />;
+}
+
+function DashboardView({ patients: initialPatients }: { patients: PatientSummary[] }) {
   const { lang, t } = useI18n();
-  const { isAdmin } = useAuth();
+  const { account, isAdmin, loading } = useAuth();
+  const router = useRouter();
   const [patients, setPatients] = useState<PatientSummary[]>(initialPatients);
   const [hospitalId, setHospitalId] = useState<HospitalId>("sskm");
   const [patientId, setPatientId] = useState("");
@@ -78,6 +86,7 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
   const quickPhotoInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (loading) return;
     api.listPatients().then(
       (r) => {
         setBackend(r.backend);
@@ -90,8 +99,10 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
         setProblem({ cause: err });
       },
     );
-    api.clock().then(setClock, (err: unknown) => setProblem({ cause: err }));
-  }, []);
+    // Only the demo runs on a movable date.
+    const showClock = (c: DemoClock) => setClock(account ? { ...c, today: c.realToday, offsetDays: 0 } : c);
+    api.clock().then(showClock, (err: unknown) => setProblem({ cause: err }));
+  }, [account, loading]);
 
   // Switching hospital or patient starts a new session, so consent is asked again.
   const sessionKey = `${hospitalId}:${patientId}`;
@@ -246,7 +257,7 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
       setConfirmingReset(false);
       setDeletedPatientId(null);
       const r = await api.loadHackathonDemo();
-      const listRes = await api.listPatients({ includeDemo: true });
+      const listRes = await api.listPatients();
       setPatients(listRes.patients);
       setBackend(r.backend);
       setClock(r.clock);
@@ -370,7 +381,7 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
             hospitalId={hospitalId}
             onHospitalChange={(id) => switchTo({ hospitalId: id })}
             clock={clock}
-            onMoveClock={moveClock}
+            onMoveClock={account ? undefined : moveClock}
             busy={busy}
           />
 
@@ -405,7 +416,7 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
               />
               <button
                 type="button"
-                disabled={photoBusy || !activePatient}
+                disabled={photoBusy || !activePatient || (isDemoPatient && !isAdmin)}
                 onClick={() => quickPhotoInput.current?.click()}
                 title={t("patientPhotoHint")}
                 className="mini-action-btn min-h-10"
@@ -416,7 +427,7 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
 
               <button
                 type="button"
-                onClick={() => setAddingPatient(true)}
+                onClick={() => (account ? setAddingPatient(true) : router.push("/account"))}
                 aria-haspopup="dialog"
                 className="button button-green !px-4 !py-2 !text-xs min-h-10"
               >
@@ -442,7 +453,7 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
                   )}
                 </p>
               )}
-              {isAdmin && (
+              {isAdmin && !account && (
                 <button
                   type="button"
                   onClick={() => setConfirmingReset(true)}
@@ -480,6 +491,7 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
 
           {!patientId ? (
             <div className="rounded-[24px] border border-[#e6e3da] bg-[#f4f2ec] px-5 py-6 text-center text-sm text-[#4f6459]">
+              {!account && "These are demo patients. Sign in to add your own. "}
               No patient selected. Choose a patient from the dropdown above or click{" "}
               <strong className="text-[#183428]">Add patient</strong> to create a new record.
             </div>
@@ -515,7 +527,7 @@ export function Dashboard({ patients: initialPatients }: { patients: PatientSumm
             onRequestDelete={() => setConfirmingDelete(true)}
           />
 
-          {isAdmin && <AdminSheet refreshTrigger={adminRefresh} />}
+          {isAdmin && !account && <AdminSheet refreshTrigger={adminRefresh} />}
         </div>
       </section>
 

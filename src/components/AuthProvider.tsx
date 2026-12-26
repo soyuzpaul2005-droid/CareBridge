@@ -9,11 +9,18 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api } from "@/lib/api";
+import { api, type SignUpInput } from "@/lib/api";
+import type { Account } from "@/lib/types";
 
 export type UserRole = "customer" | "admin";
 
 interface AuthContextValue {
+  /** Who is signed in. Their records are private, and they never see the demo ones. */
+  account: Account | null;
+  signUp: (input: SignUpInput) => Promise<void>;
+  signIn: (input: { email: string; password: string }) => Promise<void>;
+  signOut: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
   role: UserRole;
   isAdmin: boolean;
   loading: boolean;
@@ -28,16 +35,24 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<UserRole>("customer");
+  const [account, setAccount] = useState<Account | null>(null);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
 
   useEffect(() => {
-    api
-      .adminStatus()
-      .then((res) => setRole(res.authenticated ? "admin" : "customer"))
-      .catch(() => setRole("customer"))
-      .finally(() => setLoading(false));
+    void Promise.allSettled([
+      api.adminStatus().then((res) => setRole(res.authenticated ? "admin" : "customer")),
+      api.account().then((res) => setAccount(res.account)),
+    ]).then(() => setLoading(false));
   }, []);
+
+  const signUp = useCallback(async (input: SignUpInput) => setAccount((await api.signUp(input)).account), []);
+  const signIn = useCallback(
+    async (input: { email: string; password: string }) => setAccount((await api.signIn(input)).account),
+    [],
+  );
+  const signOut = useCallback(async () => setAccount((await api.signOut()).account), []);
+  const deleteAccount = useCallback(async (password: string) => setAccount((await api.deleteAccount(password)).account), []);
 
   const openModal = useCallback(() => setModalOpen(true), []);
   const closeModal = useCallback(() => setModalOpen(false), []);
@@ -56,6 +71,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthContextValue>(
     () => ({
+      account,
+      signUp,
+      signIn,
+      signOut,
+      deleteAccount,
       role,
       isAdmin: role === "admin",
       loading,
@@ -65,7 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loginAdmin,
       logoutAdmin,
     }),
-    [role, loading, modalOpen, openModal, closeModal, loginAdmin, logoutAdmin],
+    [account, signUp, signIn, signOut, deleteAccount, role, loading, modalOpen, openModal, closeModal, loginAdmin, logoutAdmin],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -42,6 +42,8 @@ const TEXT = {
   retry: { en: "Try again", bn: "আবার চেষ্টা করুন" },
   for: { en: "For", bn: "রোগী" },
   sample: { en: "This is sample data, not read from a real document.", bn: "এটি নমুনা তথ্য, আসল কাগজ থেকে পড়া নয়।" },
+  original: { en: "The original", bn: "আসল কাগজ" },
+  openPdf: { en: "Save the PDF", bn: "PDF সেভ করুন" },
   labs: { en: "Test results", bn: "পরীক্ষার ফল" },
   medicines: { en: "Medicines on this paper", bn: "এই কাগজে লেখা ওষুধ" },
   medicinesHelp: {
@@ -51,8 +53,8 @@ const TEXT = {
   diagnoses: { en: "Diagnoses", bn: "রোগ" },
   allergies: { en: "Allergies", bn: "অ্যালার্জি" },
   readBySoftware: {
-    en: "These details were read from the paper by software. If something looks wrong, trust the paper.",
-    bn: "এই তথ্য সফটওয়্যার দিয়ে কাগজ থেকে পড়া। কিছু ভুল মনে হলে কাগজের লেখাই ঠিক ধরবেন।",
+    en: "These details were read or typed from the paper. If something looks wrong, trust the paper.",
+    bn: "এই তথ্য কাগজ থেকে পড়ে বা দেখে লেখা। কিছু ভুল মনে হলে কাগজের লেখাই ঠিক ধরবেন।",
   },
   onlyOnce: {
     en: "This page will not open again. Ask in WhatsApp whenever you need the report.",
@@ -293,6 +295,25 @@ function Report({ report }: { report: SharedReport }) {
       <div className="space-y-6 p-5 sm:p-7">
         {report.isSample && (
           <p className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">{TEXT.sample[lang]}</p>
+        )}
+
+        {report.file && (
+          <section>
+            <h2 className="text-lg font-bold">{TEXT.original[lang]}</h2>
+            {report.file.startsWith("data:application/pdf") ? (
+              <a
+                href={report.file}
+                download="CareVault-report.pdf"
+                className="mt-3 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#183428] px-6 font-semibold text-[#faf8f3]"
+              >
+                <FileText className="size-5" aria-hidden />
+                {TEXT.openPdf[lang]}
+              </a>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={report.file} alt={report.testOrTitle} className="mt-3 w-full rounded-2xl border border-[#e4e1d8]" />
+            )}
+          </section>
         )}
 
         {labs.length > 0 && (

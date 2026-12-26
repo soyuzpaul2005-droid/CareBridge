@@ -39,6 +39,7 @@ import {
   addProfileToVault,
   appendAudit,
   createShareToken,
+  fetchAccountVault,
   fetchRemoteVault,
   fileDocument,
   loadVault,
@@ -46,6 +47,7 @@ import {
   reconcileDocumentIntoProfile,
   removeProfileFromVault,
   resetVault,
+  saveReportFile,
   saveVault,
   stopMedicationInProfile,
   syncVaultToRemote,
@@ -65,7 +67,9 @@ import { useI18n } from "../LanguageProvider";
 import { MedicineButton } from "../medicine/MedicineDrawer";
 import { AddProfileModal } from "./AddProfileModal";
 import { AddRecordModal } from "./AddRecordModal";
+import { AddReportModal } from "./AddReportModal";
 import { DeveloperModal } from "./DeveloperModal";
+import { MyReports } from "./MyReports";
 import { PillScheduleCard } from "./PillScheduleCard";
 import { PinSetting } from "./PinSetting";
 import { ShareQrModal } from "./ShareQrModal";
@@ -83,11 +87,13 @@ const getEmptySnapshot = () => "";
 const getTrueSnapshot = () => true;
 const getFalseSnapshot = () => false;
 
-export function HealthLockerApp() {
+/** @param accountVault The signed-in person's own vault. Without it, the sample vault in this browser opens. */
+export function HealthLockerApp({ accountVault }: { accountVault?: FamilyVault }) {
+  const isOwn = accountVault !== undefined;
   const { lang, setLang } = useI18n();
   const isClient = useSyncExternalStore(noopSubscribe, getTrueSnapshot, getFalseSnapshot);
   const todayIso = useSyncExternalStore(noopSubscribe, getTodayIsoClient, getEmptySnapshot);
-  const [vaultOverride, setVaultOverride] = useState<FamilyVault | null>(null);
+  const [vaultOverride, setVaultOverride] = useState<FamilyVault | null>(accountVault ?? null);
   const [activeProfileId, setActiveProfileId] = useState<string>("");
   const [qrOpen, setQrOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -96,7 +102,7 @@ export function HealthLockerApp() {
   const [developerOpen, setDeveloperOpen] = useState(false);
   const [whatsappOpen, setWhatsappOpen] = useState(false);
   const [switchVaultInput, setSwitchVaultInput] = useState("");
-  const [syncState, setSyncState] = useState<"syncing" | "mongo" | "local">("syncing");
+  const [syncState, setSyncState] = useState<"syncing" | "mongo" | "local">(isOwn ? "mongo" : "syncing");
   const [toast, setToast] = useState<string | null>(null);
   const initialSyncDone = useRef(false);
   const lastSave = useRef<Promise<unknown> | null>(null);
@@ -108,7 +114,7 @@ export function HealthLockerApp() {
 
   // Pull latest vault from MongoDB Atlas on first client load (and seed remote if missing).
   useEffect(() => {
-    if (!isClient || initialSyncDone.current) return;
+    if (!isClient || isOwn || initialSyncDone.current) return;
     initialSyncDone.current = true;
     const local = loadVault();
     let cancelled = false;
@@ -131,7 +137,29 @@ export function HealthLockerApp() {
       cancelled = true;
       initialSyncDone.current = false;
     };
-  }, [isClient]);
+  }, [isClient, isOwn]);
+
+  // The same account can be open on a phone and a computer. Coming back to this
+  // tab loads what the other one saved, unless this one still has changes to save.
+  const vaultId = vault?.vaultId;
+  useEffect(() => {
+    if (!isOwn || !vaultId || syncState !== "mongo") return;
+    let stale = false;
+    const reload = () => {
+      const before = lastSave.current;
+      fetchAccountVault(vaultId).then(
+        (saved) => {
+          if (saved && !stale && lastSave.current === before) setVaultOverride(saved);
+        },
+        () => undefined,
+      );
+    };
+    window.addEventListener("focus", reload);
+    return () => {
+      stale = true;
+      window.removeEventListener("focus", reload);
+    };
+  }, [isOwn, vaultId, syncState]);
 
   const profile = useMemo(
     () => vault?.profiles.find((p) => p.id === activeProfileId) ?? vault?.profiles[0] ?? null,
@@ -148,7 +176,7 @@ export function HealthLockerApp() {
   /** @param erasedPatientIds Patients whose WhatsApp link, PIN, photos and log the server must erase too. */
   const persist = (next: FamilyVault, erasedPatientIds?: string[]) => {
     setVaultOverride(next);
-    saveVault(next);
+    if (!isOwn) saveVault(next); // Private records are never left behind in the browser.
     setSyncState("syncing");
     const save = syncVaultToRemote(next, erasedPatientIds);
     lastSave.current = save;
@@ -179,6 +207,42 @@ export function HealthLockerApp() {
     const inVault = vault.auditLogs.filter((l) => l.patientId === profile.id);
     return [...inVault, ...(whatsappAudit ?? [])].sort((a, b) => b.when.localeCompare(a.when));
   }, [vault, profile, whatsappAudit]);
+
+  if (isOwn && vault && !profile && todayIso) {
+    return (
+      <main className="main-content flex-1">
+        <div className="mt-8 rounded-[28px] border border-[#e4e1d8] bg-[#f4f2ec] p-6 sm:p-10">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            {lang === "bn" ? "আপনার ভল্ট তৈরি" : "Your private vault is ready"}
+          </h1>
+          <p className="mt-3 max-w-xl text-[#4f6459]">
+            {lang === "bn"
+              ? "এটি এখন খালি। প্রথমে নিজের বা পরিবারের একজনের প্রোফাইল তৈরি করুন, তারপর রিপোর্ট যোগ করুন।"
+              : "It is empty. Create a profile for yourself or someone in your family first, then add their reports."}
+          </p>
+          <button
+            type="button"
+            onClick={() => setAddProfileOpen(true)}
+            className="mt-6 inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-[#183428] px-6 font-semibold text-[#faf8f3] hover:bg-[#214536]"
+          >
+            <UserPlus className="size-5" aria-hidden />
+            {lang === "bn" ? "প্রথম প্রোফাইল তৈরি করুন" : "Create the first profile"}
+          </button>
+        </div>
+        <AddProfileModal
+          open={addProfileOpen}
+          blank
+          defaultName={vault.caregiverName}
+          onClose={() => setAddProfileOpen(false)}
+          onCreate={(input) => {
+            const added = addProfileToVault(vault, input);
+            persist(added.vault);
+            setActiveProfileId(added.newProfile.id);
+          }}
+        />
+      </main>
+    );
+  }
 
   if (!vault || !profile || !todayIso) {
     return (
@@ -251,6 +315,49 @@ export function HealthLockerApp() {
     );
   };
 
+  const handleSaveReport = (doc: DocumentRecord, takingNow: boolean) => {
+    const update = (p: DigiLockerPatientProfile) => {
+      if (takingNow) return reconcileDocumentIntoProfile(p, doc);
+      // An old paper: keep its results and the paper itself, but leave today's medicines alone.
+      const withoutMedicines = { ...doc, extractedPayload: { ...doc.extractedPayload, medications: [] } };
+      return fileDocument(reconcileDocumentIntoProfile(p, withoutMedicines), doc);
+    };
+    persist(
+      appendAudit(
+        { ...vault, profiles: vault.profiles.map((p) => (p.id === profile.id ? update(p) : p)) },
+        { patientId: profile.id, who: vault.caregiverName, action: "document_reconciled", detail: `Added ${doc.title}` },
+      ),
+    );
+    flash(lang === "bn" ? "রিপোর্ট যোগ হয়েছে।" : `Added ${doc.title}.`);
+  };
+
+  const handleDeleteReport = (doc: DocumentRecord) => {
+    const ok = window.confirm(
+      lang === "bn"
+        ? `"${doc.title}" ও এর ফাইল স্থায়ীভাবে মুছবেন? স্বাস্থ্য তথ্যে যোগ হওয়া ওষুধ ও ফল থেকে যাবে।`
+        : `Permanently delete "${doc.title}" and its file? Medicines and results already added to the health summary stay.`,
+    );
+    if (!ok) return;
+    const query = new URLSearchParams({ vaultId: vault.vaultId, patientId: profile.id, docId: doc.id });
+    void fetch(`/api/digilocker/file?${query}`, { method: "DELETE" }).then(
+      (res) => {
+        if (!res.ok) return flash("The report could not be deleted. Try again.");
+        persist(
+          appendAudit(
+            {
+              ...vault,
+              profiles: vault.profiles.map((p) =>
+                p.id === profile.id ? { ...p, documents: p.documents.filter((d) => d.id !== doc.id) } : p,
+              ),
+            },
+            { patientId: profile.id, who: vault.caregiverName, action: "document_reconciled", detail: `Deleted ${doc.title}` },
+          ),
+        );
+      },
+      () => flash("The report could not be deleted. Try again."),
+    );
+  };
+
   /** Keeps a photo from WhatsApp as a document, for example an old paper that should not change today's medicines. */
   const handleFileUpload = (doc: DocumentRecord) => {
     const nextProfiles = vault.profiles.map((p) => (p.id === profile.id ? fileDocument(p, doc) : p));
@@ -300,7 +407,7 @@ export function HealthLockerApp() {
     const { vault: nextVault, newProfile } = addProfileToVault(vault, input);
     persist(nextVault);
     setActiveProfileId(newProfile.id);
-    flash(`Added real profile for ${newProfile.name} (synced to cloud).`);
+    flash(`Added a profile for ${newProfile.name}.`);
   };
 
   const handleDeleteProfile = () => {
@@ -439,7 +546,7 @@ export function HealthLockerApp() {
   return (
     <main className="main-content flex-1 space-y-8 py-8 sm:py-12">
       {/* Header & Family / Caregiver Vault Switcher */}
-      <section className="rounded-[28px] border border-[#e4e1d8] bg-[#f4f2ec] p-5 sm:p-7">
+      <section className="mt-6 rounded-[28px] border border-[#e4e1d8] bg-[#f4f2ec] p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4f6459]">
@@ -516,6 +623,8 @@ export function HealthLockerApp() {
               {lang === "bn" ? "ডাক্তারকে দেখান (QR)" : "Share with Doctor (QR)"}
             </button>
 
+            {!isOwn && (
+              <>
             <button
               type="button"
               onClick={() => setDeveloperOpen(true)}
@@ -533,6 +642,8 @@ export function HealthLockerApp() {
             >
               <RotateCcw className="size-3.5" aria-hidden />
             </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -592,6 +703,25 @@ export function HealthLockerApp() {
         </div>
 
         {/* Cloud Sync & Multi-Device Vault ID Bar */}
+        {isOwn ? (
+          syncState === "local" ? (
+            <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-900">
+              {lang === "bn"
+                ? "শেষ পরিবর্তন সেভ হয়নি। এই পাতা বন্ধ করবেন না।"
+                : "Your last change is not saved. Keep this page open and try again."}
+              <button type="button" onClick={() => persist(vault)} className="min-h-10 cursor-pointer rounded-full bg-red-800 px-4 text-white">
+                {lang === "bn" ? "আবার চেষ্টা করুন" : "Try again"}
+              </button>
+            </div>
+          ) : (
+            <p role="status" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#4f6459]">
+              <Cloud className="size-3.5" aria-hidden />
+              {syncState === "syncing"
+                ? lang === "bn" ? "সেভ হচ্ছে…" : "Saving…"
+                : lang === "bn" ? "আপনার অ্যাকাউন্টে সেভ আছে" : "Saved to your account"}
+            </p>
+          )
+        ) : (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd0]/70 pt-3 text-[11px]">
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -639,6 +769,7 @@ export function HealthLockerApp() {
             </button>
           </form>
         </div>
+        )}
       </section>
 
       {toast && (
@@ -708,6 +839,16 @@ export function HealthLockerApp() {
         </section>
       )}
 
+      {isOwn && (
+        <MyReports
+          key={profile.id}
+          vaultId={vault.vaultId}
+          profile={profile}
+          onAdd={() => setUploadOpen(true)}
+          onDelete={handleDeleteReport}
+        />
+      )}
+
       {/* 1. Living "Current Health Status" Summary Card */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-[24px] border border-[#e4e1d8] bg-[#faf8f3] p-5">
@@ -754,7 +895,7 @@ export function HealthLockerApp() {
           <p className="mt-2 text-3xl font-bold text-[#183428]">{hs.verifiedAllergies.length}</p>
           {hs.verifiedAllergies.length === 0 ? (
             <p className="mt-2 text-xs text-[#5b6d63]">
-              {lang === "bn" ? "কোনো অ্যালার্জি নথিভুক্ত নেই" : "No known drug allergies"}
+              {lang === "bn" ? "কোনো অ্যালার্জি নথিভুক্ত নেই" : "No allergies recorded"}
             </p>
           ) : (
             <ul className="mt-2 space-y-1 text-xs">
@@ -1123,15 +1264,27 @@ export function HealthLockerApp() {
         onCreatePrivateVault={handleCreatePrivateVault}
       />
 
+      {isOwn ? (
+        uploadOpen && (
+          <AddReportModal
+            patientId={profile.id}
+            onClose={() => setUploadOpen(false)}
+            onSaveFile={(docId, dataUrl) => saveReportFile(vault, profile.id, docId, dataUrl)}
+            onSave={handleSaveReport}
+          />
+        )
+      ) : (
       <UploadOcrModal
         open={uploadOpen}
         patientId={profile.id}
         onClose={() => setUploadOpen(false)}
         onReconcile={handleReconcile}
       />
+      )}
 
       <AddProfileModal
         open={addProfileOpen}
+        blank={isOwn}
         onClose={() => setAddProfileOpen(false)}
         onCreate={handleCreateProfile}
       />

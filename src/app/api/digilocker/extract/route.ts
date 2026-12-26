@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { extractPrescription, type ExtractionImageType } from "@/lib/extraction/extract";
+import { currentAccount } from "@/lib/accounts";
+import { canReadPhotos, extractPrescription, type ExtractionImageType } from "@/lib/extraction/extract";
 import { EXTRACTION_IMAGE_TYPES, EXTRACTION_MAX_BYTES } from "@/lib/extraction/schema";
 import { documentType, payloadFromExtraction } from "@/lib/digilocker/fromExtraction";
 
@@ -21,6 +22,11 @@ export async function POST(request: Request) {
         { error: "Image must be under 5 MB." },
         { status: 400 },
       );
+    }
+
+    // Sample values must never end up in a real person's vault.
+    if (!canReadPhotos() && (await currentAccount())) {
+      return NextResponse.json({ error: "Photo reading is not switched on yet. Type in what the paper says." }, { status: 503 });
     }
 
     const result = await extractPrescription(

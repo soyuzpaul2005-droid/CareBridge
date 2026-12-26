@@ -1,5 +1,5 @@
-import { HealthLockerApp } from "@/components/digilocker/HealthLockerApp";
+import { DigiLocker } from "@/components/digilocker/DigiLocker";
 
 export default function DigiLockerPage() {
-  return <HealthLockerApp />;
+  return <DigiLocker />;
 }

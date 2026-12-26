@@ -3,7 +3,7 @@ import { CareBridgeError } from "@/lib/errors";
 import type { ExtractionImageType } from "@/lib/extraction/extract";
 import { EXTRACTION_IMAGE_TYPES, EXTRACTION_MAX_BYTES } from "@/lib/extraction/schema";
 import { answerText, receivePhoto, type Chat } from "@/lib/whatsapp/agent";
-import { answerJson, parseWithOwner, siteUrl } from "@/lib/whatsapp/http";
+import { answerJson, ownerFrom, siteUrl } from "@/lib/whatsapp/http";
 import { maskSender } from "@/lib/whatsapp/security";
 import { findPatient } from "@/lib/whatsapp/vault";
 
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   return answerJson("simulator", async () => {
     const form = await request.formData();
     const photo = form.get("photo");
-    const { as, lang, text, chat: chatId, ...owner } = parseWithOwner(
+    const { as, lang, text, chat: chatId, ...owner } = await ownerFrom(
       {
         /** One per browser: visitors to the shared sample vault each have their own conversation. */
         chat: z.string().regex(/^[\w-]{8,60}$/),

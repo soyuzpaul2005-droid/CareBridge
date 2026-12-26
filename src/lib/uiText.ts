@@ -13,6 +13,8 @@ const ERROR_KEY: Record<CareBridgeErrorCode | "network", TranslationKey> = {
   invalid_request: "errInvalid",
   consent_required: "consentExpired",
   not_found: "errNotFound",
+  sign_in_required: "errSignIn",
+  too_many_tries: "errTooMany",
   conflict: "errConflict",
   memory_unavailable: "errMemory",
   extraction_failed: "errExtraction",
@@ -25,6 +27,8 @@ const PRECISE: ReadonlySet<CareBridgeErrorCode | "network"> = new Set([
   "not_found",
   "conflict",
   "extraction_failed",
+  "sign_in_required",
+  "too_many_tries",
 ]);
 
 export function problemText(problem: UiProblem, lang: Lang): string {

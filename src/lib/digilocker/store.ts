@@ -64,6 +64,24 @@ export function resetVault(keepVaultId?: string): FamilyVault {
   return seed;
 }
 
+/** Keeps the photo or PDF of a report. Waits for the vault itself to be saved first. */
+export async function saveReportFile(vault: FamilyVault, patientId: string, docId: string, dataUrl: string): Promise<void> {
+  await lastSave;
+  const res = await fetch("/api/digilocker/file", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ vaultId: vault.vaultId, patientId, docId, dataUrl }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+/** The signed-in person's own vault, or null when it is still empty. Throws when it cannot be read. */
+export async function fetchAccountVault(vaultId: string): Promise<FamilyVault | null> {
+  const res = await fetch(`/api/digilocker/vault?vaultId=${encodeURIComponent(vaultId)}`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return ((await res.json()) as { vault: FamilyVault | null }).vault;
+}
+
 export async function fetchRemoteVault(vaultId: string): Promise<{
   vault: FamilyVault | null;
   persisted: "mongo" | "local";
@@ -142,7 +160,7 @@ async function putVault(vault: FamilyVault, justErased: string[]): Promise<"mong
     if (!res.ok) return "local";
     writeErased(readErased().filter((e) => e.vaultId !== vault.vaultId || !erasedPatientIds.includes(e.patientId)));
     const data = (await res.json()) as { ok?: boolean; persisted?: "mongo" | "local" };
-    return data.ok && data.persisted === "mongo" ? "mongo" : "local";
+    return data.ok ? "mongo" : "local";
   } catch {
     return "local";
   }
@@ -172,11 +190,14 @@ export async function fetchRemoteBrief(token: string): Promise<{
   }
 }
 
+function randomLetters(length: number): string {
+  const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(length)), (n) => letters[n % letters.length]).join("");
+}
+
 /** The id is all it takes to open a vault on another device, so it must be impossible to guess. */
 export function generateNewVaultId(): string {
-  const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-  const random = crypto.getRandomValues(new Uint8Array(20));
-  const id = Array.from(random, (n) => letters[n % letters.length]).join("");
+  const id = randomLetters(20);
   return `CB-FAMILY-${id.replace(/(.{5})(?=.)/g, "$1-")}`;
 }
 
@@ -217,7 +238,8 @@ export function createShareToken(ttl: ShareTtlOption): {
   expiresAt: string;
 } {
   const ms = ttl === "15m" ? 15 * 60 * 1000 : 24 * 60 * 60 * 1000;
-  const suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
+  // The token is all it takes to read the brief, so it must be impossible to guess.
+  const suffix = randomLetters(20);
   return {
     token: `CB-${ttl.toUpperCase()}-${suffix}`,
     expiresAt: new Date(Date.now() + ms).toISOString(),
@@ -280,13 +302,11 @@ export function addProfileToVault(
     age: input.age,
     sex: input.sex,
     bloodGroup: input.bloodGroup.trim() || "Unknown",
-    city: input.city.trim() || "Kolkata",
+    city: input.city.trim(),
     relationship: input.relationship,
     abhaAddress: input.abhaAddress?.trim() || undefined,
     caregiverPhone: input.caregiverPhone?.trim() || undefined,
-    primaryHospitals: input.primaryHospitals.length
-      ? input.primaryHospitals
-      : ["SSKM Hospital"],
+    primaryHospitals: input.primaryHospitals,
     healthStatus: {
       activeDiagnoses: [],
       activeMedications: [],
@@ -568,7 +588,8 @@ export function reconcileDocumentIntoProfile(
       activeMedications: nextActiveMeds,
       supersededMedications: nextSuperseded,
       verifiedAllergies: nextAllergies,
-      keyVitalsAndLabs: nextLabs,
+      // Newest first, also when an older report is added later.
+      keyVitalsAndLabs: nextLabs.sort((a, b) => b.date.localeCompare(a.date)),
       lastReconciledAt: payload.date,
     },
   };

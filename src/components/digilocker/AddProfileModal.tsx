@@ -6,6 +6,9 @@ import type { DigiLockerPatientProfile } from "@/lib/digilocker/types";
 
 interface AddProfileModalProps {
   open: boolean;
+  /** For real people: nothing about their health is filled in beforehand. */
+  blank?: boolean;
+  defaultName?: string;
   onClose: () => void;
   onCreate: (input: {
     name: string;
@@ -21,19 +24,19 @@ interface AddProfileModalProps {
   }) => void;
 }
 
-export function AddProfileModal({ open, onClose, onCreate }: AddProfileModalProps) {
+export function AddProfileModal({ open, blank = false, defaultName = "", onClose, onCreate }: AddProfileModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(defaultName);
   const [nameBn, setNameBn] = useState("");
-  const [age, setAge] = useState("45");
-  const [sex, setSex] = useState<"M" | "F" | "Other">("M");
-  const [bloodGroup, setBloodGroup] = useState("O+");
-  const [city, setCity] = useState("Kolkata");
+  const [age, setAge] = useState(blank ? "" : "45");
+  const [sex, setSex] = useState<"" | "M" | "F" | "Other">(blank ? "" : "M");
+  const [bloodGroup, setBloodGroup] = useState(blank ? "Unknown" : "O+");
+  const [city, setCity] = useState(blank ? "" : "Kolkata");
   const [relationship, setRelationship] =
     useState<DigiLockerPatientProfile["relationship"]>("Self");
   const [abhaAddress, setAbhaAddress] = useState("");
   const [caregiverPhone, setCaregiverPhone] = useState("");
-  const [hospitals, setHospitals] = useState("SSKM Hospital, Private Clinic");
+  const [hospitals, setHospitals] = useState(blank ? "" : "SSKM Hospital, Private Clinic");
 
   useEffect(() => {
     const dialog = ref.current;
@@ -44,7 +47,7 @@ export function AddProfileModal({ open, onClose, onCreate }: AddProfileModalProp
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || !sex) return;
     onCreate({
       name,
       nameBn: nameBn || undefined,
@@ -154,10 +157,16 @@ export function AddProfileModal({ open, onClose, onCreate }: AddProfileModalProp
             <label className="text-xs font-semibold text-[#364f42]">
               Sex
               <select
+                required
                 value={sex}
                 onChange={(e) => setSex(e.target.value as "M" | "F" | "Other")}
                 className="mt-1 w-full rounded-xl border border-[#d3cfc3] bg-white px-3 py-2 text-sm text-[#183428]"
               >
+                {blank && (
+                  <option value="" disabled>
+                    Choose
+                  </option>
+                )}
                 <option value="M">M</option>
                 <option value="F">F</option>
                 <option value="Other">Other</option>

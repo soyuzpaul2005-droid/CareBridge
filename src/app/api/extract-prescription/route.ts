@@ -1,4 +1,5 @@
-import { extractPrescription, sampleExtraction, type ExtractionImageType } from "@/lib/extraction/extract";
+import { currentAccount } from "@/lib/accounts";
+import { canReadPhotos, extractPrescription, sampleExtraction, type ExtractionImageType } from "@/lib/extraction/extract";
 import { EXTRACTION_IMAGE_TYPES, EXTRACTION_MAX_BYTES } from "@/lib/extraction/schema";
 import { CareBridgeError } from "@/lib/errors";
 import { assertConsent } from "@/lib/geniffy";
@@ -23,6 +24,11 @@ export async function POST(request: Request) {
     await assertConsent(String(form.get("patientId") ?? ""), {
       hospitalId: String(form.get("hospitalId") ?? "") as HospitalId,
     });
+
+    // Sample values must never end up in a real person's record.
+    if (!canReadPhotos() && (await currentAccount())) {
+      throw new CareBridgeError("extraction_failed", "Photo reading is not switched on yet. Type in what the paper says.");
+    }
 
     if (form.get("sample") === "1") return sampleExtraction();
 

@@ -5,7 +5,7 @@ import "server-only";
 // wait for review, and the audit trail of all of it.
 
 import { randomUUID } from "node:crypto";
-import { getVaultFromMongo } from "@/lib/digilocker/mongoRepo";
+import { deleteVaultFromMongo, getVaultFromMongo } from "@/lib/digilocker/mongoRepo";
 import type { AuditLogEntry, DocumentRecord, ExtractedPayload, FamilyVault } from "@/lib/digilocker/types";
 import type { Lang } from "@/lib/types";
 import { logFailure } from "./http";
@@ -45,7 +45,7 @@ const ownerOf = (o: Owner): Owner => ({ vaultId: o.vaultId, patientId: o.patient
 /** For servers without MongoDB, where only the browser keeps the vault. */
 const copies = store<Row & { vault: FamilyVault }>("digilocker_vault_copies");
 
-async function findVault(vaultId: string): Promise<FamilyVault | null> {
+export async function findVault(vaultId: string): Promise<FamilyVault | null> {
   const { vault, mongoAvailable } = await getVaultFromMongo(vaultId);
   return mongoAvailable ? vault : ((await copies.get(vaultId))?.vault ?? null);
 }
@@ -285,6 +285,24 @@ export async function discardUpload(owner: Owner, docId: string): Promise<void> 
 }
 
 // ---------------------------------------------------------------------------
+// The photo or PDF of a report, for people with an account
+// ---------------------------------------------------------------------------
+
+const files = store<Row & Owner & { dataUrl: string }>("digilocker_report_files", ["vaultId"]);
+
+export async function saveReportFile(owner: Owner, docId: string, dataUrl: string): Promise<void> {
+  await files.put({ _id: `${keyOf(owner)}/${docId}`, ...ownerOf(owner), dataUrl });
+}
+
+export async function deleteReportFile(owner: Owner, docId: string): Promise<void> {
+  await files.remove({ _id: `${keyOf(owner)}/${docId}` });
+}
+
+export async function readReportFile(owner: Owner, docId: string): Promise<string | null> {
+  return (await files.get(`${keyOf(owner)}/${docId}`))?.dataUrl ?? null;
+}
+
+// ---------------------------------------------------------------------------
 // Vault PIN
 // ---------------------------------------------------------------------------
 
@@ -364,6 +382,8 @@ export async function peekReport(token: string): Promise<ReportLinkState> {
 export interface SharedReport extends Pick<ReportMeta, "documentType" | "testOrTitle" | "doctorName" | "hospitalOrLab" | "recordDate"> {
   patient: string;
   isSample: boolean;
+  /** The original photo or PDF, when it was kept. */
+  file?: string;
   details: Pick<ExtractedPayload, "diagnoses" | "medications" | "labs" | "allergies">;
 }
 
@@ -393,7 +413,11 @@ export async function openReport(token: string, pin?: string): Promise<OpenedRep
   }
 
   if (!(await tokens.take(link.id))) return { status: "gone" };
-  const [doc, patient] = await Promise.all([findDocument(row, row.docId), findPatient(row)]);
+  const [doc, patient, file] = await Promise.all([
+    findDocument(row, row.docId),
+    findPatient(row),
+    readReportFile(row, row.docId),
+  ]);
   if (!doc || !patient) return { status: "gone" };
   const { documentType, testOrTitle, doctorName, hospitalOrLab, recordDate } = reportMeta(doc);
   await addAudit(row, {
@@ -414,6 +438,7 @@ export async function openReport(token: string, pin?: string): Promise<OpenedRep
       recordDate,
       patient: [first, others.at(-1)?.[0]].filter(Boolean).join(" "),
       isSample: doc.isSample === true,
+      ...(file && { file }),
       details: { diagnoses, medications, labs, allergies },
     },
   };
@@ -445,6 +470,18 @@ export async function vaultActivity(owner: Owner): Promise<VaultActivity> {
   };
 }
 
+/** Deletes a whole vault with everything kept beside it, when its account is deleted. */
+export async function eraseVault(vaultId: string): Promise<void> {
+  const match = { vaultId };
+  await Promise.all([
+    ...[links, codes, pins, pinTries, tokens, uploads, reports, audit, chats, files].map((s) =>
+      (s as { remove(m: { vaultId: string }): Promise<void> }).remove(match),
+    ),
+    copies.remove({ _id: vaultId }),
+    deleteVaultFromMongo(vaultId),
+  ]);
+}
+
 /** Deletes everything kept for a patient outside the vault, when they are deleted or reset. */
 async function erase(owner: Owner): Promise<void> {
   const match = ownerOf(owner);
@@ -458,6 +495,7 @@ async function erase(owner: Owner): Promise<void> {
     reports.remove(match),
     audit.remove(match),
     chats.remove(match),
+    files.remove(match),
   ]);
 }
 

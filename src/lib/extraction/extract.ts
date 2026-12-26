@@ -49,6 +49,9 @@ function anthropic(): Anthropic {
   return (globalClient.__carebridgeAnthropic ??= new Anthropic({ timeout: 120_000 }));
 }
 
+/** Whether photos are really read. If not, only the sample comes back. */
+export const canReadPhotos = () => engine() === "claude";
+
 /** The built-in TEST DATA sample, for the "try a sample scan" button. Reads no photo. */
 export function sampleExtraction(): ExtractionResult {
   return { extraction: SAMPLE, engine: "mock" };

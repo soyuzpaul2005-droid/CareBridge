@@ -14,6 +14,8 @@ import "server-only";
 
 import { DEMO_PATIENTS, demoHistory } from "@/data/demoPatients";
 import { HACKATHON_DEMO } from "@/data/hackathonDemo";
+import { currentAccount } from "./accounts";
+import { isAdminAuthenticated } from "./adminAuth";
 import {
   activeMedicines,
   applyCorrection,
@@ -29,7 +31,7 @@ import { clinicalNow, getDemoClock, moveDemoClock, resetDemoClock } from "./cloc
 import { CareBridgeError, type ErrorIssue } from "./errors";
 import { deleteVisitAttachmentsForPatient, listVisitAttachments, saveVisitAttachment } from "./attachmentsStore";
 import { getMemoryBackend, type MemoryBackend } from "./memory";
-import { findPatientProfile, listAllPatients, patientStorageKind } from "./patientsStore";
+import { deletePatientRecord, findPatientProfile, listAllPatients, patientStorageKind } from "./patientsStore";
 import {
   accessSchema,
   briefingOptionsSchema,
@@ -155,7 +157,7 @@ async function ensureNamed(backend: MemoryBackend, profile: PatientProfile) {
 
 async function loadRecord(backend: MemoryBackend, profile: PatientProfile): Promise<PatientRecord> {
   const record = await readJson<PatientRecord>(backend, spaceOf(profile.id), RECORD_PATH);
-  if (!record) return emptyRecord(profile, clinicalNow());
+  if (!record) return emptyRecord(profile, nowFor(profile));
   if (record.schemaVersion !== 1) {
     throw new CareBridgeError("memory_unavailable", `Unsupported record version ${record.schemaVersion}.`);
   }
@@ -178,17 +180,20 @@ async function storeRecord(backend: MemoryBackend, record: PatientRecord) {
   await backend.writeFile(space, SUMMARY_PATH, renderSummary(storable), "summary");
 }
 
+/** Only demo patients follow the demo clock, which any visitor can move. Real records use the real date. */
+const nowFor = (patient: { isDemo?: boolean }) => (patient.isDemo ? clinicalNow() : new Date());
+
 function liveGrants(file: ConsentFile | null, now: Date): ConsentGrant[] {
   return (file?.grants ?? []).filter((g) => new Date(g.expiresAt) > now);
 }
 
-async function findGrant(backend: MemoryBackend, patientId: string, hospitalId: HospitalId) {
-  const file = await readJson<ConsentFile>(backend, spaceOf(patientId), CONSENT_PATH);
-  return liveGrants(file, clinicalNow()).find((g) => g.hospitalId === hospitalId);
+async function findGrant(backend: MemoryBackend, profile: PatientProfile, hospitalId: HospitalId) {
+  const file = await readJson<ConsentFile>(backend, spaceOf(profile.id), CONSENT_PATH);
+  return liveGrants(file, nowFor(profile)).find((g) => g.hospitalId === hospitalId);
 }
 
-async function requireConsent(backend: MemoryBackend, patientId: string, hospitalId: HospitalId) {
-  if (!(await findGrant(backend, patientId, hospitalId))) {
+async function requireConsent(backend: MemoryBackend, profile: PatientProfile, hospitalId: HospitalId) {
+  if (!(await findGrant(backend, profile, hospitalId))) {
     throw new CareBridgeError(
       "consent_required",
       `The patient has not given ${hospitalId} consent to use their record. Ask them first.`,
@@ -218,14 +223,32 @@ export function patientRegistryStorageKind(): PatientStorageKind {
   return patientStorageKind();
 }
 
-/** Patients in the directory: basic profile and optional photo, no clinical data. */
-export async function listPatients(options?: { includeDemo?: boolean }): Promise<PatientSummary[]> {
-  return listAllPatients(options);
+/**
+ * The patients the caller may see: basic profile and optional photo, no
+ * clinical data. Someone signed in sees only their own, never the demo ones.
+ */
+export async function listPatients(): Promise<PatientSummary[]> {
+  const account = await currentAccount();
+  if (account) return listAllPatients({ ownerId: account.id });
+  return listAllPatients({ demo: true, unowned: await isAdminAuthenticated() });
+}
+
+/** Erases every patient of an account, when it is deleted: memory, photos and profile. */
+export async function eraseAccountPatients(accountId: string): Promise<void> {
+  const backend = await memory();
+  for (const { id } of await listAllPatients({ ownerId: accountId })) {
+    await withLock(id, async () => {
+      await backend.forgetSpace(spaceOf(id));
+      await deleteVisitAttachmentsForPatient(id);
+      await deletePatientRecord(id);
+      namedSpaces.delete(spaceOf(id));
+    });
+  }
 }
 
 export async function getConsentStatus(patientId: string, hospitalId: HospitalId): Promise<ConsentStatus> {
   const profile = await profileOf(patientId);
-  const grant = await findGrant(await memory(), profile.id, hospitalId);
+  const grant = await findGrant(await memory(), profile, hospitalId);
   return { patientId: profile.id, hospitalId, granted: Boolean(grant), expiresAt: grant?.expiresAt };
 }
 
@@ -236,7 +259,7 @@ export async function grantConsent(patientId: string, access: AccessContext): Pr
   const backend = await memory();
 
   return withLock(profile.id, async () => {
-    const now = clinicalNow();
+    const now = nowFor(profile);
     const space = spaceOf(profile.id);
     const file = await readJson<ConsentFile>(backend, space, CONSENT_PATH);
     const grant: ConsentGrant = {
@@ -261,7 +284,7 @@ export async function revokeConsent(patientId: string, access: AccessContext): P
     const space = spaceOf(profile.id);
     const file = await readJson<ConsentFile>(backend, space, CONSENT_PATH);
     if (file) {
-      const grants = liveGrants(file, clinicalNow()).filter((g) => g.hospitalId !== hospitalId);
+      const grants = liveGrants(file, nowFor(profile)).filter((g) => g.hospitalId !== hospitalId);
       await backend.writeFile(space, CONSENT_PATH, JSON.stringify({ grants }, null, 2), "consent");
     }
     return { patientId: profile.id, hospitalId, granted: false };
@@ -280,14 +303,14 @@ export async function saveVisit(patientId: string, visit: VisitInput, access: Ac
   // The visit may have happened elsewhere (a paper slip); consent is the asking hospital's.
   const input = parseOrThrow(visitInputSchema, { hospitalId, ...(visit as object) });
   const backend = await memory();
-  await requireConsent(backend, profile.id, hospitalId);
+  await requireConsent(backend, profile, hospitalId);
 
   return withLock(profile.id, async () => {
     const { attachmentDataUrl, ...visitForMemory } = input;
     const { record, result } = applyVisit(
       await loadRecord(backend, profile),
       visitForMemory as typeof input,
-      clinicalNow(),
+      nowFor(profile),
       hospitalId,
     );
     await storeRecord(backend, record);
@@ -320,21 +343,21 @@ export async function briefing(
   const { hospitalId } = parseOrThrow(accessSchema, access);
   const { proposedMedicines, proposedTests } = parseOrThrow(briefingOptionsSchema, options);
   const backend = await memory();
-  await requireConsent(backend, profile.id, hospitalId);
+  await requireConsent(backend, profile, hospitalId);
 
   const [record, recall] = await Promise.all([
     loadRecord(backend, profile),
     safeRecall(backend, profile.id, reason),
   ]);
   const proposed = { medicines: proposedMedicines, tests: proposedTests };
-  return buildBriefing(record, reason, proposed, { now: clinicalNow(), backend: backend.kind, recall });
+  return buildBriefing(record, reason, proposed, { now: nowFor(profile), backend: backend.kind, recall });
 }
 
 /** Throws consent_required unless this hospital may use the patient's record now. */
 export async function assertConsent(patientId: string, access: AccessContext): Promise<void> {
   const profile = await profileOf(patientId);
   const { hospitalId } = parseOrThrow(accessSchema, access);
-  await requireConsent(await memory(), profile.id, hospitalId);
+  await requireConsent(await memory(), profile, hospitalId);
 }
 
 /** Check medicines before prescribing them, without saving anything. */
@@ -346,7 +369,7 @@ export async function checkClashes(
   const profile = await profileOf(patientId);
   const { hospitalId } = parseOrThrow(accessSchema, access);
   const backend = await memory();
-  await requireConsent(backend, profile.id, hospitalId);
+  await requireConsent(backend, profile, hospitalId);
   return proposedClashes(await loadRecord(backend, profile), medicines);
 }
 
@@ -364,10 +387,10 @@ export async function correct(
   const fix = parseOrThrow(correctionSchema, correction);
   const who = parseOrThrow(accessSchema, access);
   const backend = await memory();
-  await requireConsent(backend, profile.id, who.hospitalId);
+  await requireConsent(backend, profile, who.hospitalId);
 
   return withLock(profile.id, async () => {
-    const { record, result } = applyCorrection(await loadRecord(backend, profile), fix, who, clinicalNow());
+    const { record, result } = applyCorrection(await loadRecord(backend, profile), fix, who, nowFor(profile));
     await storeRecord(backend, record);
     return result;
   });
@@ -387,10 +410,10 @@ export async function amendVisit(
   const fix = parseOrThrow(visitAmendmentSchema, amendment);
   const who = parseOrThrow(accessSchema, access);
   const backend = await memory();
-  await requireConsent(backend, profile.id, who.hospitalId);
+  await requireConsent(backend, profile, who.hospitalId);
 
   return withLock(profile.id, async () => {
-    const { record, result } = applyVisitAmendment(await loadRecord(backend, profile), visitId, fix, who, clinicalNow());
+    const { record, result } = applyVisitAmendment(await loadRecord(backend, profile), visitId, fix, who, nowFor(profile));
     await storeRecord(backend, record);
     return result;
   });
@@ -404,8 +427,8 @@ export async function passport(patientId: string, access: AccessContext): Promis
   const profile = await profileOf(patientId);
   const { hospitalId } = parseOrThrow(accessSchema, access);
   const backend = await memory();
-  await requireConsent(backend, profile.id, hospitalId);
-  return buildPassport(await loadRecord(backend, profile), { now: clinicalNow(), backend: backend.kind });
+  await requireConsent(backend, profile, hospitalId);
+  return buildPassport(await loadRecord(backend, profile), { now: nowFor(profile), backend: backend.kind });
 }
 
 /**
@@ -417,7 +440,7 @@ export async function deletePatientHistory(patientId: string, access: AccessCont
   const profile = await profileOf(patientId);
   const { hospitalId } = parseOrThrow(accessSchema, access);
   const backend = await memory();
-  await requireConsent(backend, profile.id, hospitalId);
+  await requireConsent(backend, profile, hospitalId);
 
   return withLock(profile.id, async () => {
     await backend.forgetSpace(spaceOf(profile.id));
@@ -427,10 +450,14 @@ export async function deletePatientHistory(patientId: string, access: AccessCont
   });
 }
 
-/** Admin-only: compile all patients, visits, patient photos, and prescription images into spreadsheet rows. */
+/**
+ * Admin-only: demo patients and patients added before accounts existed, with
+ * visits and images, as spreadsheet rows. Records that belong to an account are
+ * private and left out.
+ */
 export async function listAdminSpreadsheetRows(): Promise<AdminSpreadsheetRow[]> {
   const [patients, attachments, backend] = await Promise.all([
-    listAllPatients({ includeDemo: true }),
+    listAllPatients({ demo: true, unowned: true }),
     listVisitAttachments(),
     memory(),
   ]);
@@ -446,7 +473,7 @@ export async function listAdminSpreadsheetRows(): Promise<AdminSpreadsheetRow[]>
     try {
       record = await loadRecord(backend, p);
     } catch {
-      record = emptyRecord(p, clinicalNow());
+      record = emptyRecord(p, nowFor(p));
     }
 
     if (record.visits.length === 0) {

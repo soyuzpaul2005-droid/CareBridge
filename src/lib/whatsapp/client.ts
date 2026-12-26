@@ -10,6 +10,8 @@ import type { Owner, VaultActivity } from "./vault";
 export interface WhatsAppStatus extends VaultActivity {
   /** The number patients write to, digits only. Null until real WhatsApp is set up on the server. */
   number: string | null;
+  /** What a new phone must send to a test number first. */
+  joinText: string | null;
 }
 
 export interface SimulatedMessage {
