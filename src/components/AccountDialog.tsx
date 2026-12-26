@@ -158,11 +158,6 @@ export function AccountDialog() {
               {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <ShieldCheck className="size-4" aria-hidden />}
               {busy ? "Signing in…" : "Sign in as Admin"}
             </button>
-
-            <p className="text-center text-[11px] text-[#77827b]">
-              Default local admin: <code>admin</code> / <code>carevault2026</code> (override via{" "}
-              <code>ADMIN_USERNAME</code> &amp; <code>ADMIN_PASSWORD</code>).
-            </p>
           </form>
         )}
       </div>
