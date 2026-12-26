@@ -17,7 +17,7 @@ function sessionSecret(): string {
 
 export function verifyAdminCredentials(username: string, password: string): boolean {
   const expectedUser = process.env.ADMIN_USERNAME?.trim() || "admin";
-  const expectedPass = process.env.ADMIN_PASSWORD?.trim() || "carebridge2026";
+  const expectedPass = process.env.ADMIN_PASSWORD?.trim() || "carevault2026";
   return username.trim() === expectedUser && password === expectedPass;
 }
 

@@ -20,7 +20,7 @@ export function ShareQrModal({ open, profile, onClose, onGenerateToken }: ShareQ
   const origin = useSyncExternalStore(
     () => () => {},
     () => window.location.origin,
-    () => "https://carebridge-cyan-nu.vercel.app",
+    () => "https://carevault-soyuzpaul2005-droid.vercel.app",
   );
 
   useEffect(() => {

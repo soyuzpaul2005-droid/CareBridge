@@ -160,7 +160,7 @@ export function AccountDialog() {
             </button>
 
             <p className="text-center text-[11px] text-[#77827b]">
-              Default local admin: <code>admin</code> / <code>carebridge2026</code> (override via{" "}
+              Default local admin: <code>admin</code> / <code>carevault2026</code> (override via{" "}
               <code>ADMIN_USERNAME</code> &amp; <code>ADMIN_PASSWORD</code>).
             </p>
           </form>
